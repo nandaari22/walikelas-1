@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RuangKelas — Laporan Kas, Tagihan & Kehadiran Siswa</title>
+    <meta name="description" content="Aplikasi manajemen kelas untuk laporan kas harian, pengingat tagihan bulanan, laporan ketidakhadiran dengan bukti surat/foto, riwayat kehadiran mingguan, dan dashboard analitik wali kelas." />
+    <meta property="og:title" content="RuangKelas — Laporan Kas, Tagihan & Kehadiran Siswa" />
+    <meta property="og:description" content="Aplikasi manajemen kelas untuk laporan kas harian, pengingat tagihan bulanan, laporan ketidakhadiran dengan bukti surat/foto, riwayat kehadiran mingguan, dan dashboard analitik wali kelas." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%234F46E5'/><text x='50' y='65' font-size='50' font-weight='bold' text-anchor='middle' fill='white' font-family='sans-serif'>RK</text></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body class="bg-slate-50 text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900">
+    <div id="root"></div>
+    <noscript>
+      <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#0f172a;">
+        <div style="max-width:440px;background:#fff;border:1px solid #cbd5e1;border-radius:16px;padding:24px;text-align:center;">
+          <h1 style="font-size:18px;font-weight:700;margin:0 0 8px;">JavaScript Diperlukan</h1>
+          <p style="font-size:14px;color:#475569;margin:0;">Aktifkan JavaScript di browser Anda untuk membuka portal RuangKelas.</p>
+        </div>
+      </div>
+    </noscript>
+    <script>
+      (function () {
+        var root = document.getElementById('root');
+        if (!root) return;
+        var bootError = null;
+        window.addEventListener('error', function (ev) {
+          if (!bootError && ev && ev.message) bootError = ev.message;
+        });
+        window.addEventListener('unhandledrejection', function (ev) {
+          if (!bootError && ev && ev.reason) {
+            bootError = typeof ev.reason === 'string' ? ev.reason : (ev.reason.message || 'Unhandled promise rejection');
+          }
+        });
+
+        function showBootFallback(msg) {
+          if (!root || root.childElementCount > 0) return;
+          root.innerHTML =
+            '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,-apple-system,sans-serif;background:#f4f7fc;color:#0f172a;">' +
+              '<div style="max-width:460px;width:100%;background:#fff;border:1px solid #fecdd3;border-radius:16px;padding:28px;text-align:center;box-shadow:0 4px 16px rgba(15,23,42,0.06);">' +
+                '<h2 style="font-size:18px;font-weight:700;margin:0 0 8px;color:#0f172a;">Tampilan RuangKelas Belum Termuat</h2>' +
+                '<p style="font-size:13px;line-height:1.5;color:#475569;margin:0 0 16px;">' +
+                  msg +
+                '</p>' +
+                '<button type="button" onclick="window.location.reload()" style="background:#4f46e5;color:#fff;border:none;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:600;cursor:pointer;">Muat Ulang Halaman</button>' +
+              '</div>' +
+            '</div>';
+        }
+
+        function handleBootFailure() {
+          if (root.childElementCount > 0) return;
+          showBootFallback(
+            bootError
+              ? 'Terjadi kendala saat memuat skrip aplikasi: ' + String(bootError).replace(/</g, '&lt;')
+              : 'Aplikasi belum termuat dengan sempurna. Silakan muat ulang halaman.'
+          );
+        }
+
+        function probeAndRedirectToBuiltApp() {
+          var path = window.location.pathname || '/';
+          var baseDir = /\/index\.html$/i.test(path)
+            ? path.replace(/\/index\.html$/i, '')
+            : path.replace(/\/+$/, '');
+          var prefix = baseDir === '' ? '' : baseDir;
+          var candidates = [
+            prefix + '/index.php',
+          ];
+
+          var idx = 0;
+          function tryNext() {
+            if (idx >= candidates.length) return Promise.resolve(false);
+            var candidate = candidates[idx++];
+            return fetch(candidate, { method: 'GET', cache: 'no-store' })
+              .then(function (res) {
+                var ct = (res.headers.get('content-type') || '').toLowerCase();
+                if (!res.ok || !ct.includes('text/html')) {
+                  return tryNext();
+                }
+                return res.text().then(function (html) {
+                  if (
+                    html.indexOf('/src/main.tsx') === -1 &&
+                    html.indexOf('assets/') !== -1 &&
+                    html.indexOf('<?php') === -1
+                  ) {
+                    window.location.replace(candidate + window.location.search + window.location.hash);
+                    return true;
+                  }
+                  return tryNext();
+                });
+              })
+              .catch(function () {
+                return tryNext();
+              });
+          }
+          return tryNext();
+        }
+
+        var rawScript = document.querySelector('script[src*="/src/main.tsx"]');
+        var redirected = false;
+        function recoverOrShowFallback() {
+          if (root.childElementCount > 0 || redirected) return;
+          if (rawScript) {
+            redirected = true;
+            probeAndRedirectToBuiltApp().then(function (didRedirect) {
+              if (!didRedirect) handleBootFailure();
+            });
+            return;
+          }
+          handleBootFailure();
+        }
+
+        if (rawScript) {
+          rawScript.addEventListener('error', recoverOrShowFallback);
+        }
+        setTimeout(function () {
+          if (root.childElementCount === 0) recoverOrShowFallback();
+        }, 4500);
+      })();
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

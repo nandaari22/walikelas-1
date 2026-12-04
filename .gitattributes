@@ -1,0 +1,22 @@
+# Pastikan GitHub Linguist membaca repositori ini sebagai proyek PHP
+*.php linguist-detectable=true
+assets/*.css linguist-detectable=true
+
+# Kecualikan seluruh berkas TypeScript, TSX, JavaScript, dan pratinjau Node.js dari deteksi bahasa GitHub
+*.ts linguist-vendored linguist-detectable=false
+*.tsx linguist-vendored linguist-detectable=false
+*.js linguist-vendored linguist-detectable=false
+*.mjs linguist-vendored linguist-detectable=false
+*.cjs linguist-vendored linguist-detectable=false
+src/** linguist-vendored linguist-detectable=false
+scripts/** linguist-vendored linguist-detectable=false
+server/** linguist-vendored linguist-detectable=false
+dist/** linguist-vendored linguist-detectable=false
+public_build/** linguist-vendored linguist-detectable=false
+server.ts linguist-vendored linguist-detectable=false
+vite.config.ts linguist-vendored linguist-detectable=false
+tsconfig.json linguist-vendored linguist-detectable=false
+package.json linguist-vendored linguist-detectable=false
+package-lock.json linguist-vendored linguist-detectable=false
+bun.lock linguist-vendored linguist-detectable=false
+index.html linguist-vendored linguist-detectable=false

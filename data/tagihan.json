@@ -1,0 +1,1129 @@
+{
+  "monthlyDues": [
+    {
+      "id": "due-2026-09-std-01",
+      "month": "2026-09",
+      "studentId": "std-01",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-03",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-02",
+      "month": "2026-09",
+      "studentId": "std-02",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-04",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-03",
+      "month": "2026-09",
+      "studentId": "std-03",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-05",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-04",
+      "month": "2026-09",
+      "studentId": "std-04",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-06",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-05",
+      "month": "2026-09",
+      "studentId": "std-05",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-07",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-06",
+      "month": "2026-09",
+      "studentId": "std-06",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-08",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-07",
+      "month": "2026-09",
+      "studentId": "std-07",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-09",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-08",
+      "month": "2026-09",
+      "studentId": "std-08",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-10",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-09",
+      "month": "2026-09",
+      "studentId": "std-09",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-02",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-10",
+      "month": "2026-09",
+      "studentId": "std-10",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-03",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-11",
+      "month": "2026-09",
+      "studentId": "std-11",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-04",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-12",
+      "month": "2026-09",
+      "studentId": "std-12",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-05",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-13",
+      "month": "2026-09",
+      "studentId": "std-13",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-06",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-14",
+      "month": "2026-09",
+      "studentId": "std-14",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-07",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-15",
+      "month": "2026-09",
+      "studentId": "std-15",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-08",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-16",
+      "month": "2026-09",
+      "studentId": "std-16",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-09",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-17",
+      "month": "2026-09",
+      "studentId": "std-17",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-10",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-18",
+      "month": "2026-09",
+      "studentId": "std-18",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-02",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-19",
+      "month": "2026-09",
+      "studentId": "std-19",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-03",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-20",
+      "month": "2026-09",
+      "studentId": "std-20",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-04",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-21",
+      "month": "2026-09",
+      "studentId": "std-21",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-05",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-22",
+      "month": "2026-09",
+      "studentId": "std-22",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-06",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-23",
+      "month": "2026-09",
+      "studentId": "std-23",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-07",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-09-std-24",
+      "month": "2026-09",
+      "studentId": "std-24",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-09-08",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-01",
+      "month": "2026-10",
+      "studentId": "std-01",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-03",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-02",
+      "month": "2026-10",
+      "studentId": "std-02",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-04",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-03",
+      "month": "2026-10",
+      "studentId": "std-03",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-05",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-04",
+      "month": "2026-10",
+      "studentId": "std-04",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-06",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-05",
+      "month": "2026-10",
+      "studentId": "std-05",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-07",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-06",
+      "month": "2026-10",
+      "studentId": "std-06",
+      "amount": 20000,
+      "status": "belum_lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3
+      ],
+      "lastRemindedAt": "2026-11-02T09:15:00+07:00",
+      "reminderCount": 2
+    },
+    {
+      "id": "due-2026-10-std-07",
+      "month": "2026-10",
+      "studentId": "std-07",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-09",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-08",
+      "month": "2026-10",
+      "studentId": "std-08",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-10",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-09",
+      "month": "2026-10",
+      "studentId": "std-09",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-11",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-10",
+      "month": "2026-10",
+      "studentId": "std-10",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-02",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-11",
+      "month": "2026-10",
+      "studentId": "std-11",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-03",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-12",
+      "month": "2026-10",
+      "studentId": "std-12",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-04",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-13",
+      "month": "2026-10",
+      "studentId": "std-13",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-05",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-14",
+      "month": "2026-10",
+      "studentId": "std-14",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-06",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-15",
+      "month": "2026-10",
+      "studentId": "std-15",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-07",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-16",
+      "month": "2026-10",
+      "studentId": "std-16",
+      "amount": 20000,
+      "status": "belum_lunas",
+      "paidWeeks": [
+        1,
+        2
+      ],
+      "lastRemindedAt": "2026-11-02T09:15:00+07:00",
+      "reminderCount": 2
+    },
+    {
+      "id": "due-2026-10-std-17",
+      "month": "2026-10",
+      "studentId": "std-17",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-09",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-18",
+      "month": "2026-10",
+      "studentId": "std-18",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-10",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-19",
+      "month": "2026-10",
+      "studentId": "std-19",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-11",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-20",
+      "month": "2026-10",
+      "studentId": "std-20",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-02",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-21",
+      "month": "2026-10",
+      "studentId": "std-21",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-03",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-22",
+      "month": "2026-10",
+      "studentId": "std-22",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-04",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-23",
+      "month": "2026-10",
+      "studentId": "std-23",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-05",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-10-std-24",
+      "month": "2026-10",
+      "studentId": "std-24",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-10-06",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-11-std-01",
+      "month": "2026-11",
+      "studentId": "std-01",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-11-22",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-11-std-02",
+      "month": "2026-11",
+      "studentId": "std-02",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-11-04",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-11-std-03",
+      "month": "2026-11",
+      "studentId": "std-03",
+      "amount": 20000,
+      "status": "belum_lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3
+      ],
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-11-std-04",
+      "month": "2026-11",
+      "studentId": "std-04",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-11-06",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-11-std-05",
+      "month": "2026-11",
+      "studentId": "std-05",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-11-07",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-11-std-06",
+      "month": "2026-11",
+      "studentId": "std-06",
+      "amount": 20000,
+      "status": "belum_lunas",
+      "paidWeeks": [
+        1,
+        2
+      ],
+      "lastRemindedAt": "2026-11-24T08:30:00+07:00",
+      "reminderCount": 1
+    },
+    {
+      "id": "due-2026-11-std-07",
+      "month": "2026-11",
+      "studentId": "std-07",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-11-09",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-11-std-08",
+      "month": "2026-11",
+      "studentId": "std-08",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-11-10",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-11-std-09",
+      "month": "2026-11",
+      "studentId": "std-09",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-11-11",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-11-std-10",
+      "month": "2026-11",
+      "studentId": "std-10",
+      "amount": 20000,
+      "status": "belum_lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "lastRemindedAt": "2026-11-24T08:30:00+07:00",
+      "reminderCount": 1
+    },
+    {
+      "id": "due-2026-11-std-11",
+      "month": "2026-11",
+      "studentId": "std-11",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-11-13",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-11-std-12",
+      "month": "2026-11",
+      "studentId": "std-12",
+      "amount": 20000,
+      "status": "belum_lunas",
+      "paidWeeks": [
+        1,
+        2
+      ],
+      "lastRemindedAt": "2026-11-24T08:30:00+07:00",
+      "reminderCount": 1
+    },
+    {
+      "id": "due-2026-11-std-13",
+      "month": "2026-11",
+      "studentId": "std-13",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-11-15",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-11-std-14",
+      "month": "2026-11",
+      "studentId": "std-14",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-11-02",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-11-std-15",
+      "month": "2026-11",
+      "studentId": "std-15",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-11-03",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-11-std-16",
+      "month": "2026-11",
+      "studentId": "std-16",
+      "amount": 20000,
+      "status": "belum_lunas",
+      "paidWeeks": [
+        1
+      ],
+      "lastRemindedAt": "2026-11-24T08:30:00+07:00",
+      "reminderCount": 1
+    },
+    {
+      "id": "due-2026-11-std-17",
+      "month": "2026-11",
+      "studentId": "std-17",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-11-05",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-11-std-18",
+      "month": "2026-11",
+      "studentId": "std-18",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-11-06",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-11-std-19",
+      "month": "2026-11",
+      "studentId": "std-19",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-11-07",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-11-std-20",
+      "month": "2026-11",
+      "studentId": "std-20",
+      "amount": 20000,
+      "status": "belum_lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3
+      ],
+      "lastRemindedAt": "2026-11-24T08:30:00+07:00",
+      "reminderCount": 1
+    },
+    {
+      "id": "due-2026-11-std-21",
+      "month": "2026-11",
+      "studentId": "std-21",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-11-09",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-11-std-22",
+      "month": "2026-11",
+      "studentId": "std-22",
+      "amount": 20000,
+      "status": "belum_lunas",
+      "paidWeeks": [],
+      "lastRemindedAt": "2026-11-24T08:30:00+07:00",
+      "reminderCount": 1
+    },
+    {
+      "id": "due-2026-11-std-23",
+      "month": "2026-11",
+      "studentId": "std-23",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-11-11",
+      "reminderCount": 0
+    },
+    {
+      "id": "due-2026-11-std-24",
+      "month": "2026-11",
+      "studentId": "std-24",
+      "amount": 20000,
+      "status": "lunas",
+      "paidWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paidAt": "2026-11-12",
+      "reminderCount": 0
+    }
+  ]
+}

@@ -1,0 +1,224 @@
+{
+  "students": [
+    {
+      "id": "std-01",
+      "absenNo": 1,
+      "nis": "25261001",
+      "name": "Aditya Pratama Wijaya",
+      "gender": "L",
+      "phone": "6281223401001",
+      "parentPhone": "628112201001",
+      "role": "Ketua Kelas"
+    },
+    {
+      "id": "std-02",
+      "absenNo": 2,
+      "nis": "25261002",
+      "name": "Aisyah Nurul Hidayah",
+      "gender": "P",
+      "phone": "6281223401002",
+      "parentPhone": "628112201002"
+    },
+    {
+      "id": "std-03",
+      "absenNo": 3,
+      "nis": "25261003",
+      "name": "Bagas Maulana Saputra",
+      "gender": "L",
+      "phone": "6281223401003",
+      "parentPhone": "628112201003"
+    },
+    {
+      "id": "std-04",
+      "absenNo": 4,
+      "nis": "25261004",
+      "name": "Bintang Ramadhan Kusuma",
+      "gender": "L",
+      "phone": "6281223401004",
+      "parentPhone": "628112201004"
+    },
+    {
+      "id": "std-05",
+      "absenNo": 5,
+      "nis": "25261005",
+      "name": "Citra Dewi Lestari",
+      "gender": "P",
+      "phone": "6281223401005",
+      "parentPhone": "628112201005",
+      "role": "Sekretaris"
+    },
+    {
+      "id": "std-06",
+      "absenNo": 6,
+      "nis": "25261006",
+      "name": "Dimas Arya Nugroho",
+      "gender": "L",
+      "phone": "6281223401006",
+      "parentPhone": "628112201006"
+    },
+    {
+      "id": "std-07",
+      "absenNo": 7,
+      "nis": "25261007",
+      "name": "Dina Amelia Putri",
+      "gender": "P",
+      "phone": "6281223401007",
+      "parentPhone": "628112201007"
+    },
+    {
+      "id": "std-08",
+      "absenNo": 8,
+      "nis": "25261008",
+      "name": "Eka Prasetya Utama",
+      "gender": "L",
+      "phone": "6281223401008",
+      "parentPhone": "628112201008"
+    },
+    {
+      "id": "std-09",
+      "absenNo": 9,
+      "nis": "25261009",
+      "name": "Farah Nabila Azzahra",
+      "gender": "P",
+      "phone": "6281223401009",
+      "parentPhone": "628112201009"
+    },
+    {
+      "id": "std-10",
+      "absenNo": 10,
+      "nis": "25261010",
+      "name": "Galih Permana Putra",
+      "gender": "L",
+      "phone": "6281223401010",
+      "parentPhone": "628112201010"
+    },
+    {
+      "id": "std-11",
+      "absenNo": 11,
+      "nis": "25261011",
+      "name": "Hana Kartika Sari",
+      "gender": "P",
+      "phone": "6281223401011",
+      "parentPhone": "628112201011"
+    },
+    {
+      "id": "std-12",
+      "absenNo": 12,
+      "nis": "25261012",
+      "name": "Ilham Fajar Setiawan",
+      "gender": "L",
+      "phone": "6281223401012",
+      "parentPhone": "628112201012"
+    },
+    {
+      "id": "std-13",
+      "absenNo": 13,
+      "nis": "25261013",
+      "name": "Intan Permata Salsabila",
+      "gender": "P",
+      "phone": "6281223401013",
+      "parentPhone": "628112201013"
+    },
+    {
+      "id": "std-14",
+      "absenNo": 14,
+      "nis": "25261014",
+      "name": "Kevin Anggara Pratama",
+      "gender": "L",
+      "phone": "6281223401014",
+      "parentPhone": "628112201014"
+    },
+    {
+      "id": "std-15",
+      "absenNo": 15,
+      "nis": "25261015",
+      "name": "Larasati Puspita Ningrum",
+      "gender": "P",
+      "phone": "6281223401015",
+      "parentPhone": "628112201015"
+    },
+    {
+      "id": "std-16",
+      "absenNo": 16,
+      "nis": "25261016",
+      "name": "Muhammad Rizky Fauzan",
+      "gender": "L",
+      "phone": "6281223401016",
+      "parentPhone": "628112201016"
+    },
+    {
+      "id": "std-17",
+      "absenNo": 17,
+      "nis": "25261017",
+      "name": "Nadia Putri Azzahra",
+      "gender": "P",
+      "phone": "6281223401017",
+      "parentPhone": "628112201017",
+      "role": "Bendahara"
+    },
+    {
+      "id": "std-18",
+      "absenNo": 18,
+      "nis": "25261018",
+      "name": "Naufal Hakim Alamsyah",
+      "gender": "L",
+      "phone": "6281223401018",
+      "parentPhone": "628112201018"
+    },
+    {
+      "id": "std-19",
+      "absenNo": 19,
+      "nis": "25261019",
+      "name": "Putri Maharani Oktavia",
+      "gender": "P",
+      "phone": "6281223401019",
+      "parentPhone": "628112201019"
+    },
+    {
+      "id": "std-20",
+      "absenNo": 20,
+      "nis": "25261020",
+      "name": "Rafi Akbar Hermawan",
+      "gender": "L",
+      "phone": "6281223401020",
+      "parentPhone": "628112201020"
+    },
+    {
+      "id": "std-21",
+      "absenNo": 21,
+      "nis": "25261021",
+      "name": "Salsa Bila Khairunnisa",
+      "gender": "P",
+      "phone": "6281223401021",
+      "parentPhone": "628112201021"
+    },
+    {
+      "id": "std-22",
+      "absenNo": 22,
+      "nis": "25261022",
+      "name": "Tegar Wahyu Kurniawan",
+      "gender": "L",
+      "phone": "6281223401022",
+      "parentPhone": "628112201022"
+    },
+    {
+      "id": "std-23",
+      "absenNo": 23,
+      "nis": "25261023",
+      "name": "Vina Safitri Wulandari",
+      "gender": "P",
+      "phone": "6281223401023",
+      "parentPhone": "628112201023"
+    },
+    {
+      "id": "std-24",
+      "absenNo": 24,
+      "nis": "25261024",
+      "name": "Zahra Alifia Rahmawati",
+      "gender": "P",
+      "phone": "6281223401024",
+      "parentPhone": "628112201024"
+    }
+  ],
+  "studentPasswordHashes": {}
+}

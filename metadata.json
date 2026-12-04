@@ -1,0 +1,6 @@
+{
+  "name": "RuangKelas",
+  "description": "Aplikasi manajemen kelas untuk laporan kas harian, pengingat tagihan bulanan, laporan ketidakhadiran dengan bukti surat/foto, riwayat kehadiran mingguan, dan dashboard analitik wali kelas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

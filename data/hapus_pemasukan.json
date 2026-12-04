@@ -1,0 +1,26 @@
+{
+  "deletedTransactions": [
+    {
+      "id": "kas-bc9222e3",
+      "date": "2026-12-01",
+      "type": "masuk",
+      "category": "Lainnya",
+      "description": "Uji koneksi hosting-localhost",
+      "amount": 5000,
+      "recordedBy": "Nadia Putri Azzahra",
+      "createdAt": "2026-12-01T15:45:40.558Z",
+      "deletedAt": "2026-12-01T15:45:40.571Z"
+    },
+    {
+      "id": "kas-9d8c28e6",
+      "date": "2026-12-01",
+      "type": "masuk",
+      "category": "Lainnya",
+      "description": "Uji koneksi hosting-localhost",
+      "amount": 5000,
+      "recordedBy": "Nadia Putri Azzahra",
+      "createdAt": "2026-12-01T15:45:41.846Z",
+      "deletedAt": "2026-12-01T15:45:41.856Z"
+    }
+  ]
+}

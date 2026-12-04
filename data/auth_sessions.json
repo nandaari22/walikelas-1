@@ -1,0 +1,52 @@
+{
+  "sessions": [
+    {
+      "action": "login",
+      "user": {
+        "role": "admin",
+        "displayName": "Dra. Ratna Kusumawati, M.Pd."
+      },
+      "loggedAt": "2026-12-01T15:37:42.811Z"
+    },
+    {
+      "action": "login",
+      "user": {
+        "role": "admin",
+        "displayName": "Dra. Ratna Kusumawati, M.Pd."
+      },
+      "loggedAt": "2026-12-01T15:39:15.859Z"
+    },
+    {
+      "action": "login",
+      "user": {
+        "role": "admin",
+        "displayName": "Dra. Ratna Kusumawati, M.Pd."
+      },
+      "loggedAt": "2026-12-01T15:45:40.527Z"
+    },
+    {
+      "action": "login",
+      "user": {
+        "role": "admin",
+        "displayName": "Dra. Ratna Kusumawati, M.Pd."
+      },
+      "loggedAt": "2026-12-01T15:45:41.819Z"
+    },
+    {
+      "action": "login",
+      "user": {
+        "role": "admin",
+        "displayName": "Dra. Ratna Kusumawati, M.Pd."
+      },
+      "loggedAt": "2026-12-01T15:57:53.383Z"
+    },
+    {
+      "action": "login",
+      "user": {
+        "role": "admin",
+        "displayName": "Dra. Ratna Kusumawati, M.Pd."
+      },
+      "loggedAt": "2026-12-01T16:04:17.251Z"
+    }
+  ]
+}

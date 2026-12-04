@@ -1,0 +1,10 @@
+node_modules/
+dist/
+public_build/
+build/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+data/.session_secret

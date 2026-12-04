@@ -1,0 +1,13 @@
+{
+  "settings": {
+    "className": "XI IPA 2",
+    "schoolName": "SMA Negeri 3 Bandung",
+    "academicYear": "2026/2027",
+    "homeroomTeacher": "Dra. Ratna Kusumawati, M.Pd.",
+    "homeroomAvatarUrl": "/src/assets/images/avatar_wali_kelas_1795949500650.jpg",
+    "treasurerName": "Nadia Putri Azzahra",
+    "monthlyDueAmount": 20000,
+    "dueDayOfMonth": 10,
+    "reminderTemplate": "Halo {nama}, pengingat ramah dari Bendahara Kelas XI IPA 2. Tagihan kas kelas bulan {bulan} sebesar {nominal} (jatuh tempo tgl {jatuh_tempo}) tercatat belum lunas. Mohon segera diselesaikan ya. Terima kasih!"
+  }
+}
