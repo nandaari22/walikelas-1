@@ -1196,6 +1196,17 @@
       "recordedAt": "2026-10-27T07:30:00+07:00"
     },
     {
+      "id": "att-2026-10-27-std-03",
+      "date": "2026-10-27",
+      "studentId": "std-03",
+      "status": "izin",
+      "reason": "Mengurus perpanjangan paspor bersama orang tua",
+      "proofUrl": "/src/assets/images/sample_surat_sakit_1795949500945.jpg",
+      "proofFileName": "surat_izin_bagas_27okt.jpg",
+      "proofMimeType": "image/jpeg",
+      "recordedAt": "2026-10-27T07:45:00+07:00"
+    },
+    {
       "id": "att-2026-10-27-std-04",
       "date": "2026-10-27",
       "studentId": "std-04",
@@ -2837,6 +2848,17 @@
       "recordedAt": "2026-11-06T07:30:00+07:00"
     },
     {
+      "id": "att-2026-11-06-std-21",
+      "date": "2026-11-06",
+      "studentId": "std-21",
+      "status": "izin",
+      "reason": "Mengikuti lomba olimpiade sains tingkat provinsi",
+      "proofUrl": "/src/assets/images/sample_surat_sakit_1795949500945.jpg",
+      "proofFileName": "surat_tugas_salsa_06nov.jpg",
+      "proofMimeType": "image/jpeg",
+      "recordedAt": "2026-11-06T07:45:00+07:00"
+    },
+    {
       "id": "att-2026-11-06-std-22",
       "date": "2026-11-06",
       "studentId": "std-22",
@@ -3679,6 +3701,17 @@
       "studentId": "std-21",
       "status": "hadir",
       "recordedAt": "2026-11-12T07:30:00+07:00"
+    },
+    {
+      "id": "att-2026-11-12-std-22",
+      "date": "2026-11-12",
+      "studentId": "std-22",
+      "status": "izin",
+      "reason": "Acara pernikahan kakak kandung di luar kota",
+      "proofUrl": "/src/assets/images/sample_surat_sakit_1795949500945.jpg",
+      "proofFileName": "surat_ortu_tegar_12nov.jpg",
+      "proofMimeType": "image/jpeg",
+      "recordedAt": "2026-11-12T07:45:00+07:00"
     },
     {
       "id": "att-2026-11-12-std-23",
@@ -4782,6 +4815,17 @@
       "recordedAt": "2026-11-20T07:30:00+07:00"
     },
     {
+      "id": "att-2026-11-20-std-11",
+      "date": "2026-11-20",
+      "studentId": "std-11",
+      "status": "izin",
+      "reason": "Menghadiri pemakaman keluarga",
+      "proofUrl": "/src/assets/images/sample_surat_sakit_1795949500945.jpg",
+      "proofFileName": "surat_izin_hana_20nov.jpg",
+      "proofMimeType": "image/jpeg",
+      "recordedAt": "2026-11-20T07:45:00+07:00"
+    },
+    {
       "id": "att-2026-11-20-std-12",
       "date": "2026-11-20",
       "studentId": "std-12",
@@ -5270,6 +5314,17 @@
       "studentId": "std-09",
       "status": "hadir",
       "recordedAt": "2026-11-24T07:30:00+07:00"
+    },
+    {
+      "id": "att-2026-11-24-std-10",
+      "date": "2026-11-24",
+      "studentId": "std-10",
+      "status": "izin",
+      "reason": "Kontrol behel gigi di RS Hasan Sadikin",
+      "proofUrl": "/src/assets/images/sample_surat_sakit_1795949500945.jpg",
+      "proofFileName": "surat_kontrol_galih_24nov.jpg",
+      "proofMimeType": "image/jpeg",
+      "recordedAt": "2026-11-24T07:45:00+07:00"
     },
     {
       "id": "att-2026-11-24-std-11",
@@ -5983,6 +6038,17 @@
       "studentId": "std-14",
       "status": "hadir",
       "recordedAt": "2026-11-28T07:30:00+07:00"
+    },
+    {
+      "id": "att-2026-11-28-std-15",
+      "date": "2026-11-28",
+      "studentId": "std-15",
+      "status": "izin",
+      "reason": "Mewakili sekolah dalam seminar OSIS",
+      "proofUrl": "/src/assets/images/sample_surat_sakit_1795949500945.jpg",
+      "proofFileName": "surat_dispensasi_laras_28nov.jpg",
+      "proofMimeType": "image/jpeg",
+      "recordedAt": "2026-11-28T07:45:00+07:00"
     },
     {
       "id": "att-2026-11-28-std-16",

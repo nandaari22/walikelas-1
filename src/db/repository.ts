@@ -4563,7 +4563,7 @@ function formatSqlInsertBatches(
     const valuesSql = batch
       .map((row) => `(${row.map((v) => sqlEscapeLiteral(v)).join(', ')})`)
       .join(',\n  ');
-    statements.push(`INSERT IGNORE INTO \`${table}\` (${colList}) VALUES\n  ${valuesSql};`);
+    statements.push(`INSERT INTO \`${table}\` (${colList}) VALUES\n  ${valuesSql};`);
   }
   return statements;
 }
@@ -4596,8 +4596,130 @@ export function generateLiveMysqlSqlDump(
     'students',
     'class_settings',
   ]) {
-    lines.push(`DELETE FROM \`${tbl}\`;`);
+    lines.push(`DROP TABLE IF EXISTS \`${tbl}\`;`);
   }
+  lines.push('');
+
+  lines.push(`CREATE TABLE \`class_settings\` (
+  \`id\` INT NOT NULL PRIMARY KEY,
+  \`class_name\` VARCHAR(80) NOT NULL,
+  \`school_name\` VARCHAR(160) NOT NULL,
+  \`academic_year\` VARCHAR(40) NOT NULL,
+  \`homeroom_teacher\` VARCHAR(120) NOT NULL,
+  \`homeroom_avatar_url\` LONGTEXT NULL,
+  \`treasurer_name\` VARCHAR(120) NOT NULL,
+  \`monthly_due_amount\` INT NOT NULL,
+  \`due_day_of_month\` INT NOT NULL,
+  \`reminder_template\` LONGTEXT NOT NULL,
+  \`admin_password_hash\` VARCHAR(255) NULL,
+  \`school_logo_url\` LONGTEXT NULL,
+  \`website_icon_url\` LONGTEXT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+  lines.push('');
+
+  lines.push(`CREATE TABLE \`students\` (
+  \`id\` VARCHAR(64) NOT NULL PRIMARY KEY,
+  \`absen_no\` INT NOT NULL,
+  \`nis\` VARCHAR(64) NOT NULL,
+  \`name\` VARCHAR(160) NOT NULL,
+  \`gender\` VARCHAR(8) NOT NULL,
+  \`phone\` VARCHAR(64) NOT NULL DEFAULT '',
+  \`parent_phone\` VARCHAR(64) NOT NULL DEFAULT '',
+  \`role\` VARCHAR(80) NULL,
+  \`avatar_url\` LONGTEXT NULL,
+  \`password_hash\` VARCHAR(255) NULL,
+  INDEX \`idx_students_nis\` (\`nis\`),
+  INDEX \`idx_students_absen\` (\`absen_no\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+  lines.push('');
+
+  lines.push(`CREATE TABLE \`memasukan\` (
+  \`id\` VARCHAR(80) NOT NULL PRIMARY KEY,
+  \`date\` VARCHAR(16) NOT NULL,
+  \`type\` VARCHAR(16) NOT NULL DEFAULT 'masuk',
+  \`category\` VARCHAR(80) NOT NULL,
+  \`description\` LONGTEXT NOT NULL,
+  \`amount\` INT NOT NULL,
+  \`student_id\` VARCHAR(64) NULL,
+  \`due_month\` VARCHAR(16) NULL,
+  \`due_week\` INT NULL,
+  \`recorded_by\` VARCHAR(120) NOT NULL,
+  \`created_at\` VARCHAR(64) NOT NULL,
+  INDEX \`idx_memasukan_date\` (\`date\`),
+  INDEX \`idx_memasukan_student\` (\`student_id\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+  lines.push('');
+
+  lines.push(`CREATE TABLE \`pengeluaran\` (
+  \`id\` VARCHAR(80) NOT NULL PRIMARY KEY,
+  \`date\` VARCHAR(16) NOT NULL,
+  \`type\` VARCHAR(16) NOT NULL DEFAULT 'keluar',
+  \`category\` VARCHAR(80) NOT NULL,
+  \`description\` LONGTEXT NOT NULL,
+  \`amount\` INT NOT NULL,
+  \`student_id\` VARCHAR(64) NULL,
+  \`due_month\` VARCHAR(16) NULL,
+  \`due_week\` INT NULL,
+  \`recorded_by\` VARCHAR(120) NOT NULL,
+  \`created_at\` VARCHAR(64) NOT NULL,
+  INDEX \`idx_pengeluaran_date\` (\`date\`),
+  INDEX \`idx_pengeluaran_student\` (\`student_id\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+  lines.push('');
+
+  lines.push(`CREATE TABLE \`monthly_dues\` (
+  \`id\` VARCHAR(96) NOT NULL PRIMARY KEY,
+  \`month\` VARCHAR(16) NOT NULL,
+  \`student_id\` VARCHAR(64) NOT NULL,
+  \`amount\` INT NOT NULL,
+  \`status\` VARCHAR(32) NOT NULL,
+  \`paid_weeks\` LONGTEXT NOT NULL,
+  \`paid_at\` VARCHAR(64) NULL,
+  \`last_reminded_at\` VARCHAR(64) NULL,
+  \`reminder_count\` INT NOT NULL DEFAULT 0,
+  \`note\` LONGTEXT NULL,
+  INDEX \`idx_dues_month\` (\`month\`),
+  CONSTRAINT \`fk_dues_student\` FOREIGN KEY (\`student_id\`) REFERENCES \`students\`(\`id\`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+  lines.push('');
+
+  lines.push(`CREATE TABLE \`attendance_records\` (
+  \`id\` VARCHAR(96) NOT NULL PRIMARY KEY,
+  \`date\` VARCHAR(16) NOT NULL,
+  \`student_id\` VARCHAR(64) NOT NULL,
+  \`status\` VARCHAR(24) NOT NULL,
+  \`reason\` LONGTEXT NULL,
+  \`proof_url\` LONGTEXT NULL,
+  \`proof_file_name\` VARCHAR(255) NULL,
+  \`proof_mime_type\` VARCHAR(120) NULL,
+  \`recorded_at\` VARCHAR(64) NOT NULL,
+  INDEX \`idx_att_date\` (\`date\`),
+  CONSTRAINT \`fk_att_student\` FOREIGN KEY (\`student_id\`) REFERENCES \`students\`(\`id\`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+  lines.push('');
+
+  lines.push(`CREATE TABLE \`detail_bulan\` (
+  \`month\` VARCHAR(16) NOT NULL PRIMARY KEY,
+  \`details_json\` LONGTEXT NOT NULL,
+  \`updated_at\` VARCHAR(64) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+  lines.push('');
+
+  for (const tbl of ['hapus_pemasukan', 'hapus_pengeluaran', 'hapus_siswa', 'hapus_user'] as const) {
+    lines.push(`CREATE TABLE IF NOT EXISTS \`${tbl}\` (
+  \`id\` VARCHAR(80) NOT NULL PRIMARY KEY,
+  \`payload_json\` LONGTEXT NOT NULL,
+  \`deleted_at\` VARCHAR(64) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+    lines.push('');
+  }
+
+  lines.push(`CREATE TABLE IF NOT EXISTS \`auth_sessions\` (
+  \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  \`action\` VARCHAR(32) NOT NULL,
+  \`user_json\` LONGTEXT NOT NULL,
+  \`logged_at\` VARCHAR(64) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
   lines.push('');
 
   lines.push(

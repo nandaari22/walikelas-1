@@ -1,6 +1,6 @@
 -- ============================================================
 -- RuangKelas — Complete MySQL Dump (Source: local-json (data/))
--- Generated: 2026-12-05T10:59:04.074Z
+-- Generated: 2026-12-05T11:54:12.297Z
 -- ============================================================
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
@@ -8,7 +8,21 @@ SET time_zone = "+00:00";
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
-CREATE TABLE IF NOT EXISTS `class_settings` (
+-- Hapus & buat ulang tabel agar struktur kolom & data sinkron 100% saat diimpor
+DROP TABLE IF EXISTS `attendance_records`;
+DROP TABLE IF EXISTS `monthly_dues`;
+DROP TABLE IF EXISTS `memasukan`;
+DROP TABLE IF EXISTS `pengeluaran`;
+DROP TABLE IF EXISTS `detail_bulan`;
+DROP TABLE IF EXISTS `hapus_pemasukan`;
+DROP TABLE IF EXISTS `hapus_pengeluaran`;
+DROP TABLE IF EXISTS `hapus_siswa`;
+DROP TABLE IF EXISTS `hapus_user`;
+DROP TABLE IF EXISTS `auth_sessions`;
+DROP TABLE IF EXISTS `students`;
+DROP TABLE IF EXISTS `class_settings`;
+
+CREATE TABLE `class_settings` (
   `id` INT NOT NULL PRIMARY KEY,
   `class_name` VARCHAR(80) NOT NULL,
   `school_name` VARCHAR(160) NOT NULL,
@@ -24,7 +38,7 @@ CREATE TABLE IF NOT EXISTS `class_settings` (
   `website_icon_url` LONGTEXT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS `students` (
+CREATE TABLE `students` (
   `id` VARCHAR(64) NOT NULL PRIMARY KEY,
   `absen_no` INT NOT NULL,
   `nis` VARCHAR(64) NOT NULL,
@@ -39,7 +53,7 @@ CREATE TABLE IF NOT EXISTS `students` (
   INDEX `idx_students_absen` (`absen_no`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS `memasukan` (
+CREATE TABLE `memasukan` (
   `id` VARCHAR(80) NOT NULL PRIMARY KEY,
   `date` VARCHAR(16) NOT NULL,
   `type` VARCHAR(16) NOT NULL DEFAULT 'masuk',
@@ -55,7 +69,7 @@ CREATE TABLE IF NOT EXISTS `memasukan` (
   INDEX `idx_memasukan_student` (`student_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS `pengeluaran` (
+CREATE TABLE `pengeluaran` (
   `id` VARCHAR(80) NOT NULL PRIMARY KEY,
   `date` VARCHAR(16) NOT NULL,
   `type` VARCHAR(16) NOT NULL DEFAULT 'keluar',
@@ -71,7 +85,7 @@ CREATE TABLE IF NOT EXISTS `pengeluaran` (
   INDEX `idx_pengeluaran_student` (`student_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS `monthly_dues` (
+CREATE TABLE `monthly_dues` (
   `id` VARCHAR(96) NOT NULL PRIMARY KEY,
   `month` VARCHAR(16) NOT NULL,
   `student_id` VARCHAR(64) NOT NULL,
@@ -86,7 +100,7 @@ CREATE TABLE IF NOT EXISTS `monthly_dues` (
   CONSTRAINT `fk_dues_student` FOREIGN KEY (`student_id`) REFERENCES `students`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS `attendance_records` (
+CREATE TABLE `attendance_records` (
   `id` VARCHAR(96) NOT NULL PRIMARY KEY,
   `date` VARCHAR(16) NOT NULL,
   `student_id` VARCHAR(64) NOT NULL,
@@ -100,61 +114,47 @@ CREATE TABLE IF NOT EXISTS `attendance_records` (
   CONSTRAINT `fk_att_student` FOREIGN KEY (`student_id`) REFERENCES `students`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS `detail_bulan` (
+CREATE TABLE `detail_bulan` (
   `month` VARCHAR(16) NOT NULL PRIMARY KEY,
   `details_json` LONGTEXT NOT NULL,
   `updated_at` VARCHAR(64) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS `hapus_pemasukan` (
+CREATE TABLE `hapus_pemasukan` (
   `id` VARCHAR(80) NOT NULL PRIMARY KEY,
   `payload_json` LONGTEXT NOT NULL,
   `deleted_at` VARCHAR(64) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS `hapus_pengeluaran` (
+CREATE TABLE `hapus_pengeluaran` (
   `id` VARCHAR(80) NOT NULL PRIMARY KEY,
   `payload_json` LONGTEXT NOT NULL,
   `deleted_at` VARCHAR(64) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS `hapus_siswa` (
+CREATE TABLE `hapus_siswa` (
   `id` VARCHAR(80) NOT NULL PRIMARY KEY,
   `payload_json` LONGTEXT NOT NULL,
   `deleted_at` VARCHAR(64) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS `hapus_user` (
+CREATE TABLE `hapus_user` (
   `id` VARCHAR(80) NOT NULL PRIMARY KEY,
   `payload_json` LONGTEXT NOT NULL,
   `deleted_at` VARCHAR(64) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS `auth_sessions` (
+CREATE TABLE `auth_sessions` (
   `id` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   `action` VARCHAR(32) NOT NULL,
   `user_json` LONGTEXT NOT NULL,
   `logged_at` VARCHAR(64) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Bersihkan data lama agar isi tabel SQL selalu sinkron 100% dengan data/*.json
-DELETE FROM `attendance_records`;
-DELETE FROM `monthly_dues`;
-DELETE FROM `memasukan`;
-DELETE FROM `pengeluaran`;
-DELETE FROM `detail_bulan`;
-DELETE FROM `hapus_pemasukan`;
-DELETE FROM `hapus_pengeluaran`;
-DELETE FROM `hapus_siswa`;
-DELETE FROM `hapus_user`;
-DELETE FROM `auth_sessions`;
-DELETE FROM `students`;
-DELETE FROM `class_settings`;
-
-INSERT IGNORE INTO `class_settings` (`id`, `class_name`, `school_name`, `academic_year`, `homeroom_teacher`, `homeroom_avatar_url`, `treasurer_name`, `monthly_due_amount`, `due_day_of_month`, `reminder_template`, `admin_password_hash`, `school_logo_url`, `website_icon_url`) VALUES
+INSERT INTO `class_settings` (`id`, `class_name`, `school_name`, `academic_year`, `homeroom_teacher`, `homeroom_avatar_url`, `treasurer_name`, `monthly_due_amount`, `due_day_of_month`, `reminder_template`, `admin_password_hash`, `school_logo_url`, `website_icon_url`) VALUES
   (1, 'XI IPA 2', 'SMA Negeri 3 Bandung', '2026/2027', 'Dra. Ratna Kusumawati, M.Pd.', '/src/assets/images/avatar_wali_kelas_1795949500650.jpg', 'Nadia Putri Azzahra', 20000, 10, 'Halo {nama}, pengingat ramah dari Bendahara Kelas XI IPA 2. Tagihan kas kelas bulan {bulan} sebesar {nominal} (jatuh tempo tgl {jatuh_tempo}) tercatat belum lunas. Mohon segera diselesaikan ya. Terima kasih!', 'pbkdf2_sha256$100000$b3a78891c3480e3f96f53d00be307279$04a0d95c18ea17f63db22acce10b493d09d77e089b643fb9740209e5a7cf0db2', NULL, NULL);
 
-INSERT IGNORE INTO `students` (`id`, `absen_no`, `nis`, `name`, `gender`, `phone`, `parent_phone`, `role`, `avatar_url`, `password_hash`) VALUES
+INSERT INTO `students` (`id`, `absen_no`, `nis`, `name`, `gender`, `phone`, `parent_phone`, `role`, `avatar_url`, `password_hash`) VALUES
   ('std-01', 1, '25261001', 'Aditya Pratama Wijaya', 'L', '6281223401001', '628112201001', 'Ketua Kelas', NULL, NULL),
   ('std-02', 2, '25261002', 'Aisyah Nurul Hidayah', 'P', '6281223401002', '628112201002', NULL, NULL, NULL),
   ('std-03', 3, '25261003', 'Bagas Maulana Saputra', 'L', '6281223401003', '628112201003', NULL, NULL, NULL),
@@ -180,7 +180,7 @@ INSERT IGNORE INTO `students` (`id`, `absen_no`, `nis`, `name`, `gender`, `phone
   ('std-23', 23, '25261023', 'Vina Safitri Wulandari', 'P', '6281223401023', '628112201023', NULL, NULL, NULL),
   ('std-24', 24, '25261024', 'Zahra Alifia Rahmawati', 'P', '6281223401024', '628112201024', NULL, NULL, NULL);
 
-INSERT IGNORE INTO `memasukan` (`id`, `date`, `type`, `category`, `description`, `amount`, `student_id`, `due_month`, `due_week`, `recorded_by`, `created_at`) VALUES
+INSERT INTO `memasukan` (`id`, `date`, `type`, `category`, `description`, `amount`, `student_id`, `due_month`, `due_week`, `recorded_by`, `created_at`) VALUES
   ('kas-h1', '2026-06-08', 'masuk', 'Iuran Kas Bulanan', 'Setoran kas penutupan semester genap (24 siswa)', 420000, NULL, NULL, NULL, 'Nadia Putri Azzahra', '2026-06-08T12:20:00+07:00'),
   ('kas-h3', '2026-07-15', 'masuk', 'Iuran Kas Bulanan', 'Iuran kas awal tahun ajaran baru Juli (22 siswa)', 440000, NULL, NULL, NULL, 'Nadia Putri Azzahra', '2026-07-15T13:00:00+07:00'),
   ('kas-h5', '2026-08-07', 'masuk', 'Iuran Kas Bulanan', 'Setoran kas wajib bulan Agustus (24 siswa)', 480000, NULL, NULL, NULL, 'Nadia Putri Azzahra', '2026-08-07T12:40:00+07:00'),
@@ -275,7 +275,7 @@ INSERT IGNORE INTO `memasukan` (`id`, `date`, `type`, `category`, `description`,
   ('kas-5920f8e8', '2026-11-03', 'masuk', 'Iuran Kas Bulanan', 'Iuran kas 2026-11 Minggu 5 — Aditya Pratama Wijaya', 4000, 'std-01', '2026-11', 5, 'Nadia Putri Azzahra', '2026-11-30T11:17:57.908Z'),
   ('kas-2c91c512', '2026-11-22', 'masuk', 'Iuran Kas Bulanan', 'Iuran kas 2026-11 Minggu 4 — Aditya Pratama Wijaya', 4000, 'std-01', '2026-11', 4, 'Nadia Putri Azzahra', '2026-11-30T11:18:24.389Z');
 
-INSERT IGNORE INTO `pengeluaran` (`id`, `date`, `type`, `category`, `description`, `amount`, `student_id`, `due_month`, `due_week`, `recorded_by`, `created_at`) VALUES
+INSERT INTO `pengeluaran` (`id`, `date`, `type`, `category`, `description`, `amount`, `student_id`, `due_month`, `due_week`, `recorded_by`, `created_at`) VALUES
   ('kas-h2', '2026-06-19', 'keluar', 'Kegiatan Kelas', 'Konsumsi rapat pembagian rapor & syukuran kenaikan kelas', 215000, NULL, NULL, NULL, 'Nadia Putri Azzahra', '2026-06-19T11:30:00+07:00'),
   ('kas-h4', '2026-07-24', 'keluar', 'Perlengkapan Kelas', 'Pembelian taplak meja guru, vas bunga, dan struktur organisasi kelas', 165000, NULL, NULL, NULL, 'Citra Dewi Lestari', '2026-07-24T14:10:00+07:00'),
   ('kas-h6', '2026-08-15', 'keluar', 'Kegiatan Kelas', 'Perlengkapan lomba HUT RI ke-81 antar kelas', 270000, NULL, NULL, NULL, 'Aditya Pratama Wijaya', '2026-08-15T15:20:00+07:00'),
@@ -287,7 +287,7 @@ INSERT IGNORE INTO `pengeluaran` (`id`, `date`, `type`, `category`, `description
   ('kas-12', '2026-11-23', 'keluar', 'Fotokopi & Modul', 'Cetak kisi-kisi PAS Matematika Peminatan', 64000, NULL, NULL, NULL, 'Citra Dewi Lestari', '2026-11-23T10:10:00+07:00'),
   ('kas-14', '2026-11-27', 'keluar', 'Kegiatan Kelas', 'Bingkisan jenguk siswa sakit (Dimas Arya)', 75000, NULL, NULL, NULL, 'Nadia Putri Azzahra', '2026-11-27T15:05:00+07:00');
 
-INSERT IGNORE INTO `monthly_dues` (`id`, `month`, `student_id`, `amount`, `status`, `paid_weeks`, `paid_at`, `last_reminded_at`, `reminder_count`, `note`) VALUES
+INSERT INTO `monthly_dues` (`id`, `month`, `student_id`, `amount`, `status`, `paid_weeks`, `paid_at`, `last_reminded_at`, `reminder_count`, `note`) VALUES
   ('due-2026-09-std-01', '2026-09', 'std-01', 20000, 'lunas', '[1,2,3,4,5]', '2026-09-03', NULL, 0, NULL),
   ('due-2026-09-std-02', '2026-09', 'std-02', 20000, 'lunas', '[1,2,3,4,5]', '2026-09-04', NULL, 0, NULL),
   ('due-2026-09-std-03', '2026-09', 'std-03', 20000, 'lunas', '[1,2,3,4,5]', '2026-09-05', NULL, 0, NULL),
@@ -361,7 +361,7 @@ INSERT IGNORE INTO `monthly_dues` (`id`, `month`, `student_id`, `amount`, `statu
   ('due-2026-11-std-23', '2026-11', 'std-23', 20000, 'lunas', '[1,2,3,4,5]', '2026-11-11', NULL, 0, NULL),
   ('due-2026-11-std-24', '2026-11', 'std-24', 20000, 'lunas', '[1,2,3,4,5]', '2026-11-12', NULL, 0, NULL);
 
-INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `reason`, `proof_url`, `proof_file_name`, `proof_mime_type`, `recorded_at`) VALUES
+INSERT INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `reason`, `proof_url`, `proof_file_name`, `proof_mime_type`, `recorded_at`) VALUES
   ('att-2026-10-19-std-01', '2026-10-19', 'std-01', 'hadir', NULL, NULL, NULL, NULL, '2026-10-19T07:30:00+07:00'),
   ('att-2026-10-19-std-02', '2026-10-19', 'std-02', 'hadir', NULL, NULL, NULL, NULL, '2026-10-19T07:30:00+07:00'),
   ('att-2026-10-19-std-03', '2026-10-19', 'std-03', 'hadir', NULL, NULL, NULL, NULL, '2026-10-19T07:30:00+07:00'),
@@ -462,7 +462,7 @@ INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `
   ('att-2026-10-23-std-02', '2026-10-23', 'std-02', 'hadir', NULL, NULL, NULL, NULL, '2026-10-23T07:30:00+07:00'),
   ('att-2026-10-23-std-03', '2026-10-23', 'std-03', 'hadir', NULL, NULL, NULL, NULL, '2026-10-23T07:30:00+07:00'),
   ('att-2026-10-23-std-04', '2026-10-23', 'std-04', 'hadir', NULL, NULL, NULL, NULL, '2026-10-23T07:30:00+07:00');
-INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `reason`, `proof_url`, `proof_file_name`, `proof_mime_type`, `recorded_at`) VALUES
+INSERT INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `reason`, `proof_url`, `proof_file_name`, `proof_mime_type`, `recorded_at`) VALUES
   ('att-2026-10-23-std-05', '2026-10-23', 'std-05', 'hadir', NULL, NULL, NULL, NULL, '2026-10-23T07:30:00+07:00'),
   ('att-2026-10-23-std-06', '2026-10-23', 'std-06', 'hadir', NULL, NULL, NULL, NULL, '2026-10-23T07:30:00+07:00'),
   ('att-2026-10-23-std-07', '2026-10-23', 'std-07', 'hadir', NULL, NULL, NULL, NULL, '2026-10-23T07:30:00+07:00'),
@@ -533,6 +533,7 @@ INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `
   ('att-2026-10-26-std-24', '2026-10-26', 'std-24', 'hadir', NULL, NULL, NULL, NULL, '2026-10-26T07:30:00+07:00'),
   ('att-2026-10-27-std-01', '2026-10-27', 'std-01', 'hadir', NULL, NULL, NULL, NULL, '2026-10-27T07:30:00+07:00'),
   ('att-2026-10-27-std-02', '2026-10-27', 'std-02', 'hadir', NULL, NULL, NULL, NULL, '2026-10-27T07:30:00+07:00'),
+  ('att-2026-10-27-std-03', '2026-10-27', 'std-03', 'izin', 'Mengurus perpanjangan paspor bersama orang tua', '/src/assets/images/sample_surat_sakit_1795949500945.jpg', 'surat_izin_bagas_27okt.jpg', 'image/jpeg', '2026-10-27T07:45:00+07:00'),
   ('att-2026-10-27-std-04', '2026-10-27', 'std-04', 'hadir', NULL, NULL, NULL, NULL, '2026-10-27T07:30:00+07:00'),
   ('att-2026-10-27-std-05', '2026-10-27', 'std-05', 'hadir', NULL, NULL, NULL, NULL, '2026-10-27T07:30:00+07:00'),
   ('att-2026-10-27-std-06', '2026-10-27', 'std-06', 'hadir', NULL, NULL, NULL, NULL, '2026-10-27T07:30:00+07:00'),
@@ -561,9 +562,9 @@ INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `
   ('att-2026-10-28-std-05', '2026-10-28', 'std-05', 'hadir', NULL, NULL, NULL, NULL, '2026-10-28T07:30:00+07:00'),
   ('att-2026-10-28-std-06', '2026-10-28', 'std-06', 'hadir', NULL, NULL, NULL, NULL, '2026-10-28T07:30:00+07:00'),
   ('att-2026-10-28-std-07', '2026-10-28', 'std-07', 'hadir', NULL, NULL, NULL, NULL, '2026-10-28T07:30:00+07:00'),
-  ('att-2026-10-28-std-08', '2026-10-28', 'std-08', 'hadir', NULL, NULL, NULL, NULL, '2026-10-28T07:30:00+07:00'),
-  ('att-2026-10-28-std-09', '2026-10-28', 'std-09', 'hadir', NULL, NULL, NULL, NULL, '2026-10-28T07:30:00+07:00');
-INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `reason`, `proof_url`, `proof_file_name`, `proof_mime_type`, `recorded_at`) VALUES
+  ('att-2026-10-28-std-08', '2026-10-28', 'std-08', 'hadir', NULL, NULL, NULL, NULL, '2026-10-28T07:30:00+07:00');
+INSERT INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `reason`, `proof_url`, `proof_file_name`, `proof_mime_type`, `recorded_at`) VALUES
+  ('att-2026-10-28-std-09', '2026-10-28', 'std-09', 'hadir', NULL, NULL, NULL, NULL, '2026-10-28T07:30:00+07:00'),
   ('att-2026-10-28-std-10', '2026-10-28', 'std-10', 'hadir', NULL, NULL, NULL, NULL, '2026-10-28T07:30:00+07:00'),
   ('att-2026-10-28-std-11', '2026-10-28', 'std-11', 'hadir', NULL, NULL, NULL, NULL, '2026-10-28T07:30:00+07:00'),
   ('att-2026-10-28-std-12', '2026-10-28', 'std-12', 'hadir', NULL, NULL, NULL, NULL, '2026-10-28T07:30:00+07:00'),
@@ -662,9 +663,9 @@ INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `
   ('att-2026-11-02-std-09', '2026-11-02', 'std-09', 'hadir', NULL, NULL, NULL, NULL, '2026-11-02T07:30:00+07:00'),
   ('att-2026-11-02-std-10', '2026-11-02', 'std-10', 'hadir', NULL, NULL, NULL, NULL, '2026-11-02T07:30:00+07:00'),
   ('att-2026-11-02-std-11', '2026-11-02', 'std-11', 'hadir', NULL, NULL, NULL, NULL, '2026-11-02T07:30:00+07:00'),
-  ('att-2026-11-02-std-12', '2026-11-02', 'std-12', 'hadir', NULL, NULL, NULL, NULL, '2026-11-02T07:30:00+07:00'),
-  ('att-2026-11-02-std-13', '2026-11-02', 'std-13', 'hadir', NULL, NULL, NULL, NULL, '2026-11-02T07:30:00+07:00');
-INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `reason`, `proof_url`, `proof_file_name`, `proof_mime_type`, `recorded_at`) VALUES
+  ('att-2026-11-02-std-12', '2026-11-02', 'std-12', 'hadir', NULL, NULL, NULL, NULL, '2026-11-02T07:30:00+07:00');
+INSERT INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `reason`, `proof_url`, `proof_file_name`, `proof_mime_type`, `recorded_at`) VALUES
+  ('att-2026-11-02-std-13', '2026-11-02', 'std-13', 'hadir', NULL, NULL, NULL, NULL, '2026-11-02T07:30:00+07:00'),
   ('att-2026-11-02-std-14', '2026-11-02', 'std-14', 'hadir', NULL, NULL, NULL, NULL, '2026-11-02T07:30:00+07:00'),
   ('att-2026-11-02-std-15', '2026-11-02', 'std-15', 'hadir', NULL, NULL, NULL, NULL, '2026-11-02T07:30:00+07:00'),
   ('att-2026-11-02-std-16', '2026-11-02', 'std-16', 'hadir', NULL, NULL, NULL, NULL, '2026-11-02T07:30:00+07:00'),
@@ -763,12 +764,13 @@ INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `
   ('att-2026-11-06-std-13', '2026-11-06', 'std-13', 'hadir', NULL, NULL, NULL, NULL, '2026-11-06T07:30:00+07:00'),
   ('att-2026-11-06-std-14', '2026-11-06', 'std-14', 'hadir', NULL, NULL, NULL, NULL, '2026-11-06T07:30:00+07:00'),
   ('att-2026-11-06-std-15', '2026-11-06', 'std-15', 'hadir', NULL, NULL, NULL, NULL, '2026-11-06T07:30:00+07:00'),
-  ('att-2026-11-06-std-16', '2026-11-06', 'std-16', 'hadir', NULL, NULL, NULL, NULL, '2026-11-06T07:30:00+07:00'),
-  ('att-2026-11-06-std-17', '2026-11-06', 'std-17', 'hadir', NULL, NULL, NULL, NULL, '2026-11-06T07:30:00+07:00');
-INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `reason`, `proof_url`, `proof_file_name`, `proof_mime_type`, `recorded_at`) VALUES
+  ('att-2026-11-06-std-16', '2026-11-06', 'std-16', 'hadir', NULL, NULL, NULL, NULL, '2026-11-06T07:30:00+07:00');
+INSERT INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `reason`, `proof_url`, `proof_file_name`, `proof_mime_type`, `recorded_at`) VALUES
+  ('att-2026-11-06-std-17', '2026-11-06', 'std-17', 'hadir', NULL, NULL, NULL, NULL, '2026-11-06T07:30:00+07:00'),
   ('att-2026-11-06-std-18', '2026-11-06', 'std-18', 'hadir', NULL, NULL, NULL, NULL, '2026-11-06T07:30:00+07:00'),
   ('att-2026-11-06-std-19', '2026-11-06', 'std-19', 'hadir', NULL, NULL, NULL, NULL, '2026-11-06T07:30:00+07:00'),
   ('att-2026-11-06-std-20', '2026-11-06', 'std-20', 'hadir', NULL, NULL, NULL, NULL, '2026-11-06T07:30:00+07:00'),
+  ('att-2026-11-06-std-21', '2026-11-06', 'std-21', 'izin', 'Mengikuti lomba olimpiade sains tingkat provinsi', '/src/assets/images/sample_surat_sakit_1795949500945.jpg', 'surat_tugas_salsa_06nov.jpg', 'image/jpeg', '2026-11-06T07:45:00+07:00'),
   ('att-2026-11-06-std-22', '2026-11-06', 'std-22', 'hadir', NULL, NULL, NULL, NULL, '2026-11-06T07:30:00+07:00'),
   ('att-2026-11-06-std-23', '2026-11-06', 'std-23', 'hadir', NULL, NULL, NULL, NULL, '2026-11-06T07:30:00+07:00'),
   ('att-2026-11-06-std-24', '2026-11-06', 'std-24', 'hadir', NULL, NULL, NULL, NULL, '2026-11-06T07:30:00+07:00'),
@@ -863,10 +865,10 @@ INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `
   ('att-2026-11-11-std-17', '2026-11-11', 'std-17', 'hadir', NULL, NULL, NULL, NULL, '2026-11-11T07:30:00+07:00'),
   ('att-2026-11-11-std-18', '2026-11-11', 'std-18', 'hadir', NULL, NULL, NULL, NULL, '2026-11-11T07:30:00+07:00'),
   ('att-2026-11-11-std-19', '2026-11-11', 'std-19', 'hadir', NULL, NULL, NULL, NULL, '2026-11-11T07:30:00+07:00'),
-  ('att-2026-11-11-std-20', '2026-11-11', 'std-20', 'hadir', NULL, NULL, NULL, NULL, '2026-11-11T07:30:00+07:00'),
+  ('att-2026-11-11-std-20', '2026-11-11', 'std-20', 'hadir', NULL, NULL, NULL, NULL, '2026-11-11T07:30:00+07:00');
+INSERT INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `reason`, `proof_url`, `proof_file_name`, `proof_mime_type`, `recorded_at`) VALUES
   ('att-2026-11-11-std-21', '2026-11-11', 'std-21', 'hadir', NULL, NULL, NULL, NULL, '2026-11-11T07:30:00+07:00'),
-  ('att-2026-11-11-std-22', '2026-11-11', 'std-22', 'hadir', NULL, NULL, NULL, NULL, '2026-11-11T07:30:00+07:00');
-INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `reason`, `proof_url`, `proof_file_name`, `proof_mime_type`, `recorded_at`) VALUES
+  ('att-2026-11-11-std-22', '2026-11-11', 'std-22', 'hadir', NULL, NULL, NULL, NULL, '2026-11-11T07:30:00+07:00'),
   ('att-2026-11-11-std-23', '2026-11-11', 'std-23', 'hadir', NULL, NULL, NULL, NULL, '2026-11-11T07:30:00+07:00'),
   ('att-2026-11-11-std-24', '2026-11-11', 'std-24', 'hadir', NULL, NULL, NULL, NULL, '2026-11-11T07:30:00+07:00'),
   ('att-2026-11-12-std-01', '2026-11-12', 'std-01', 'hadir', NULL, NULL, NULL, NULL, '2026-11-12T07:30:00+07:00'),
@@ -890,6 +892,7 @@ INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `
   ('att-2026-11-12-std-19', '2026-11-12', 'std-19', 'hadir', NULL, NULL, NULL, NULL, '2026-11-12T07:30:00+07:00'),
   ('att-2026-11-12-std-20', '2026-11-12', 'std-20', 'hadir', NULL, NULL, NULL, NULL, '2026-11-12T07:30:00+07:00'),
   ('att-2026-11-12-std-21', '2026-11-12', 'std-21', 'hadir', NULL, NULL, NULL, NULL, '2026-11-12T07:30:00+07:00'),
+  ('att-2026-11-12-std-22', '2026-11-12', 'std-22', 'izin', 'Acara pernikahan kakak kandung di luar kota', '/src/assets/images/sample_surat_sakit_1795949500945.jpg', 'surat_ortu_tegar_12nov.jpg', 'image/jpeg', '2026-11-12T07:45:00+07:00'),
   ('att-2026-11-12-std-23', '2026-11-12', 'std-23', 'hadir', NULL, NULL, NULL, NULL, '2026-11-12T07:30:00+07:00'),
   ('att-2026-11-12-std-24', '2026-11-12', 'std-24', 'hadir', NULL, NULL, NULL, NULL, '2026-11-12T07:30:00+07:00'),
   ('att-2026-11-13-std-01', '2026-11-13', 'std-01', 'hadir', NULL, NULL, NULL, NULL, '2026-11-13T07:30:00+07:00'),
@@ -963,11 +966,11 @@ INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `
   ('att-2026-11-16-std-21', '2026-11-16', 'std-21', 'hadir', NULL, NULL, NULL, NULL, '2026-11-16T07:30:00+07:00'),
   ('att-2026-11-16-std-22', '2026-11-16', 'std-22', 'hadir', NULL, NULL, NULL, NULL, '2026-11-16T07:30:00+07:00'),
   ('att-2026-11-16-std-23', '2026-11-16', 'std-23', 'hadir', NULL, NULL, NULL, NULL, '2026-11-16T07:30:00+07:00'),
-  ('att-2026-11-16-std-24', '2026-11-16', 'std-24', 'hadir', NULL, NULL, NULL, NULL, '2026-11-16T07:30:00+07:00'),
+  ('att-2026-11-16-std-24', '2026-11-16', 'std-24', 'hadir', NULL, NULL, NULL, NULL, '2026-11-16T07:30:00+07:00');
+INSERT INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `reason`, `proof_url`, `proof_file_name`, `proof_mime_type`, `recorded_at`) VALUES
   ('att-2026-11-17-std-01', '2026-11-17', 'std-01', 'hadir', NULL, NULL, NULL, NULL, '2026-11-17T07:30:00+07:00'),
   ('att-2026-11-17-std-02', '2026-11-17', 'std-02', 'hadir', NULL, NULL, NULL, NULL, '2026-11-17T07:30:00+07:00'),
-  ('att-2026-11-17-std-03', '2026-11-17', 'std-03', 'hadir', NULL, NULL, NULL, NULL, '2026-11-17T07:30:00+07:00');
-INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `reason`, `proof_url`, `proof_file_name`, `proof_mime_type`, `recorded_at`) VALUES
+  ('att-2026-11-17-std-03', '2026-11-17', 'std-03', 'hadir', NULL, NULL, NULL, NULL, '2026-11-17T07:30:00+07:00'),
   ('att-2026-11-17-std-04', '2026-11-17', 'std-04', 'sakit', 'Tipes ringan, disarankan dokter istirahat 2 hari', '/src/assets/images/sample_surat_sakit_1795949500945.jpg', 'surat_dokter_bintang_17nov.jpg', 'image/jpeg', '2026-11-17T07:45:00+07:00'),
   ('att-2026-11-17-std-05', '2026-11-17', 'std-05', 'hadir', NULL, NULL, NULL, NULL, '2026-11-17T07:30:00+07:00'),
   ('att-2026-11-17-std-06', '2026-11-17', 'std-06', 'hadir', NULL, NULL, NULL, NULL, '2026-11-17T07:30:00+07:00'),
@@ -1047,6 +1050,7 @@ INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `
   ('att-2026-11-20-std-08', '2026-11-20', 'std-08', 'hadir', NULL, NULL, NULL, NULL, '2026-11-20T07:30:00+07:00'),
   ('att-2026-11-20-std-09', '2026-11-20', 'std-09', 'hadir', NULL, NULL, NULL, NULL, '2026-11-20T07:30:00+07:00'),
   ('att-2026-11-20-std-10', '2026-11-20', 'std-10', 'hadir', NULL, NULL, NULL, NULL, '2026-11-20T07:30:00+07:00'),
+  ('att-2026-11-20-std-11', '2026-11-20', 'std-11', 'izin', 'Menghadiri pemakaman keluarga', '/src/assets/images/sample_surat_sakit_1795949500945.jpg', 'surat_izin_hana_20nov.jpg', 'image/jpeg', '2026-11-20T07:45:00+07:00'),
   ('att-2026-11-20-std-12', '2026-11-20', 'std-12', 'hadir', NULL, NULL, NULL, NULL, '2026-11-20T07:30:00+07:00'),
   ('att-2026-11-20-std-13', '2026-11-20', 'std-13', 'hadir', NULL, NULL, NULL, NULL, '2026-11-20T07:30:00+07:00'),
   ('att-2026-11-20-std-14', '2026-11-20', 'std-14', 'hadir', NULL, NULL, NULL, NULL, '2026-11-20T07:30:00+07:00'),
@@ -1063,12 +1067,12 @@ INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `
   ('att-2026-11-21-std-01', '2026-11-21', 'std-01', 'hadir', NULL, NULL, NULL, NULL, '2026-11-21T07:30:00+07:00'),
   ('att-2026-11-21-std-02', '2026-11-21', 'std-02', 'hadir', NULL, NULL, NULL, NULL, '2026-11-21T07:30:00+07:00'),
   ('att-2026-11-21-std-03', '2026-11-21', 'std-03', 'hadir', NULL, NULL, NULL, NULL, '2026-11-21T07:30:00+07:00'),
-  ('att-2026-11-21-std-04', '2026-11-21', 'std-04', 'hadir', NULL, NULL, NULL, NULL, '2026-11-21T07:30:00+07:00'),
+  ('att-2026-11-21-std-04', '2026-11-21', 'std-04', 'hadir', NULL, NULL, NULL, NULL, '2026-11-21T07:30:00+07:00');
+INSERT INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `reason`, `proof_url`, `proof_file_name`, `proof_mime_type`, `recorded_at`) VALUES
   ('att-2026-11-21-std-05', '2026-11-21', 'std-05', 'hadir', NULL, NULL, NULL, NULL, '2026-11-21T07:30:00+07:00'),
   ('att-2026-11-21-std-06', '2026-11-21', 'std-06', 'hadir', NULL, NULL, NULL, NULL, '2026-11-21T07:30:00+07:00'),
   ('att-2026-11-21-std-07', '2026-11-21', 'std-07', 'hadir', NULL, NULL, NULL, NULL, '2026-11-21T07:30:00+07:00'),
-  ('att-2026-11-21-std-08', '2026-11-21', 'std-08', 'hadir', NULL, NULL, NULL, NULL, '2026-11-21T07:30:00+07:00');
-INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `reason`, `proof_url`, `proof_file_name`, `proof_mime_type`, `recorded_at`) VALUES
+  ('att-2026-11-21-std-08', '2026-11-21', 'std-08', 'hadir', NULL, NULL, NULL, NULL, '2026-11-21T07:30:00+07:00'),
   ('att-2026-11-21-std-09', '2026-11-21', 'std-09', 'hadir', NULL, NULL, NULL, NULL, '2026-11-21T07:30:00+07:00'),
   ('att-2026-11-21-std-10', '2026-11-21', 'std-10', 'hadir', NULL, NULL, NULL, NULL, '2026-11-21T07:30:00+07:00'),
   ('att-2026-11-21-std-11', '2026-11-21', 'std-11', 'hadir', NULL, NULL, NULL, NULL, '2026-11-21T07:30:00+07:00'),
@@ -1118,6 +1122,7 @@ INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `
   ('att-2026-11-24-std-07', '2026-11-24', 'std-07', 'hadir', NULL, NULL, NULL, NULL, '2026-11-24T07:30:00+07:00'),
   ('att-2026-11-24-std-08', '2026-11-24', 'std-08', 'hadir', NULL, NULL, NULL, NULL, '2026-11-24T07:30:00+07:00'),
   ('att-2026-11-24-std-09', '2026-11-24', 'std-09', 'hadir', NULL, NULL, NULL, NULL, '2026-11-24T07:30:00+07:00'),
+  ('att-2026-11-24-std-10', '2026-11-24', 'std-10', 'izin', 'Kontrol behel gigi di RS Hasan Sadikin', '/src/assets/images/sample_surat_sakit_1795949500945.jpg', 'surat_kontrol_galih_24nov.jpg', 'image/jpeg', '2026-11-24T07:45:00+07:00'),
   ('att-2026-11-24-std-11', '2026-11-24', 'std-11', 'hadir', NULL, NULL, NULL, NULL, '2026-11-24T07:30:00+07:00'),
   ('att-2026-11-24-std-12', '2026-11-24', 'std-12', 'hadir', NULL, NULL, NULL, NULL, '2026-11-24T07:30:00+07:00'),
   ('att-2026-11-24-std-13', '2026-11-24', 'std-13', 'hadir', NULL, NULL, NULL, NULL, '2026-11-24T07:30:00+07:00'),
@@ -1163,13 +1168,13 @@ INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `
   ('att-2026-11-26-std-05', '2026-11-26', 'std-05', 'hadir', NULL, NULL, NULL, NULL, '2026-11-26T07:30:00+07:00'),
   ('att-2026-11-26-std-06', '2026-11-26', 'std-06', 'sakit', 'Demam berdarah ringan, rawat jalan', '/src/assets/images/sample_surat_sakit_1795949500945.jpg', 'surat_klinik_dimas_26nov.jpg', 'image/jpeg', '2026-11-26T07:45:00+07:00'),
   ('att-2026-11-26-std-07', '2026-11-26', 'std-07', 'hadir', NULL, NULL, NULL, NULL, '2026-11-26T07:30:00+07:00'),
-  ('att-2026-11-26-std-08', '2026-11-26', 'std-08', 'hadir', NULL, NULL, NULL, NULL, '2026-11-26T07:30:00+07:00'),
+  ('att-2026-11-26-std-08', '2026-11-26', 'std-08', 'hadir', NULL, NULL, NULL, NULL, '2026-11-26T07:30:00+07:00');
+INSERT INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `reason`, `proof_url`, `proof_file_name`, `proof_mime_type`, `recorded_at`) VALUES
   ('att-2026-11-26-std-09', '2026-11-26', 'std-09', 'hadir', NULL, NULL, NULL, NULL, '2026-11-26T07:30:00+07:00'),
   ('att-2026-11-26-std-10', '2026-11-26', 'std-10', 'hadir', NULL, NULL, NULL, NULL, '2026-11-26T07:30:00+07:00'),
   ('att-2026-11-26-std-11', '2026-11-26', 'std-11', 'hadir', NULL, NULL, NULL, NULL, '2026-11-26T07:30:00+07:00'),
   ('att-2026-11-26-std-12', '2026-11-26', 'std-12', 'hadir', NULL, NULL, NULL, NULL, '2026-11-26T07:30:00+07:00'),
-  ('att-2026-11-26-std-13', '2026-11-26', 'std-13', 'hadir', NULL, NULL, NULL, NULL, '2026-11-26T07:30:00+07:00');
-INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `reason`, `proof_url`, `proof_file_name`, `proof_mime_type`, `recorded_at`) VALUES
+  ('att-2026-11-26-std-13', '2026-11-26', 'std-13', 'hadir', NULL, NULL, NULL, NULL, '2026-11-26T07:30:00+07:00'),
   ('att-2026-11-26-std-14', '2026-11-26', 'std-14', 'hadir', NULL, NULL, NULL, NULL, '2026-11-26T07:30:00+07:00'),
   ('att-2026-11-26-std-15', '2026-11-26', 'std-15', 'hadir', NULL, NULL, NULL, NULL, '2026-11-26T07:30:00+07:00'),
   ('att-2026-11-26-std-16', '2026-11-26', 'std-16', 'hadir', NULL, NULL, NULL, NULL, '2026-11-26T07:30:00+07:00'),
@@ -1219,6 +1224,7 @@ INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `
   ('att-2026-11-28-std-12', '2026-11-28', 'std-12', 'hadir', NULL, NULL, NULL, NULL, '2026-11-28T07:30:00+07:00'),
   ('att-2026-11-28-std-13', '2026-11-28', 'std-13', 'hadir', NULL, NULL, NULL, NULL, '2026-11-28T07:30:00+07:00'),
   ('att-2026-11-28-std-14', '2026-11-28', 'std-14', 'hadir', NULL, NULL, NULL, NULL, '2026-11-28T07:30:00+07:00'),
+  ('att-2026-11-28-std-15', '2026-11-28', 'std-15', 'izin', 'Mewakili sekolah dalam seminar OSIS', '/src/assets/images/sample_surat_sakit_1795949500945.jpg', 'surat_dispensasi_laras_28nov.jpg', 'image/jpeg', '2026-11-28T07:45:00+07:00'),
   ('att-2026-11-28-std-16', '2026-11-28', 'std-16', 'hadir', NULL, NULL, NULL, NULL, '2026-11-28T07:30:00+07:00'),
   ('att-2026-11-28-std-17', '2026-11-28', 'std-17', 'hadir', NULL, NULL, NULL, NULL, '2026-11-28T07:30:00+07:00'),
   ('att-2026-11-28-std-18', '2026-11-28', 'std-18', 'hadir', NULL, NULL, NULL, NULL, '2026-11-28T07:30:00+07:00'),
@@ -1229,11 +1235,11 @@ INSERT IGNORE INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `
   ('att-2026-11-28-std-23', '2026-11-28', 'std-23', 'hadir', NULL, NULL, NULL, NULL, '2026-11-28T07:30:00+07:00'),
   ('att-2026-11-28-std-24', '2026-11-28', 'std-24', 'hadir', NULL, NULL, NULL, NULL, '2026-11-28T07:30:00+07:00');
 
-INSERT IGNORE INTO `hapus_pemasukan` (`id`, `payload_json`, `deleted_at`) VALUES
+INSERT INTO `hapus_pemasukan` (`id`, `payload_json`, `deleted_at`) VALUES
   ('kas-bc9222e3', '{"id":"kas-bc9222e3","date":"2026-12-01","type":"masuk","category":"Lainnya","description":"Uji koneksi hosting-localhost","amount":5000,"recordedBy":"Nadia Putri Azzahra","createdAt":"2026-12-01T15:45:40.558Z","deletedAt":"2026-12-01T15:45:40.571Z"}', '2026-12-01T15:45:40.571Z'),
   ('kas-9d8c28e6', '{"id":"kas-9d8c28e6","date":"2026-12-01","type":"masuk","category":"Lainnya","description":"Uji koneksi hosting-localhost","amount":5000,"recordedBy":"Nadia Putri Azzahra","createdAt":"2026-12-01T15:45:41.846Z","deletedAt":"2026-12-01T15:45:41.856Z"}', '2026-12-01T15:45:41.856Z');
 
-INSERT IGNORE INTO `auth_sessions` (`id`, `action`, `user_json`, `logged_at`) VALUES
+INSERT INTO `auth_sessions` (`id`, `action`, `user_json`, `logged_at`) VALUES
   (1, 'login', '{"role":"admin","displayName":"Dra. Ratna Kusumawati, M.Pd."}', '2026-12-01T15:37:42.811Z'),
   (2, 'login', '{"role":"admin","displayName":"Dra. Ratna Kusumawati, M.Pd."}', '2026-12-01T15:39:15.859Z'),
   (3, 'login', '{"role":"admin","displayName":"Dra. Ratna Kusumawati, M.Pd."}', '2026-12-01T15:45:40.527Z'),

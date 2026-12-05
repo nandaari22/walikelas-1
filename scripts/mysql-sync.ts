@@ -50,7 +50,7 @@ function buildInsertBatches(
     const valuesSql = batch
       .map((row) => `(${row.map((v) => sqlValue(v)).join(', ')})`)
       .join(',\n  ');
-    statements.push(`INSERT IGNORE INTO \`${table}\` (${colList}) VALUES\n  ${valuesSql};`);
+    statements.push(`INSERT INTO \`${table}\` (${colList}) VALUES\n  ${valuesSql};`);
   }
   return statements;
 }
@@ -414,7 +414,26 @@ function writeMysqlDumpFromSnapshot(snapshot: ExportableSnapshot): void {
   lines.push('SET FOREIGN_KEY_CHECKS = 0;');
   lines.push('');
 
-  lines.push(`CREATE TABLE IF NOT EXISTS \`class_settings\` (
+  lines.push('-- Hapus & buat ulang tabel agar struktur kolom & data sinkron 100% saat diimpor');
+  for (const tbl of [
+    'attendance_records',
+    'monthly_dues',
+    'memasukan',
+    'pengeluaran',
+    'detail_bulan',
+    'hapus_pemasukan',
+    'hapus_pengeluaran',
+    'hapus_siswa',
+    'hapus_user',
+    'auth_sessions',
+    'students',
+    'class_settings',
+  ]) {
+    lines.push(`DROP TABLE IF EXISTS \`${tbl}\`;`);
+  }
+  lines.push('');
+
+  lines.push(`CREATE TABLE \`class_settings\` (
   \`id\` INT NOT NULL PRIMARY KEY,
   \`class_name\` VARCHAR(80) NOT NULL,
   \`school_name\` VARCHAR(160) NOT NULL,
@@ -431,7 +450,7 @@ function writeMysqlDumpFromSnapshot(snapshot: ExportableSnapshot): void {
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
   lines.push('');
 
-  lines.push(`CREATE TABLE IF NOT EXISTS \`students\` (
+  lines.push(`CREATE TABLE \`students\` (
   \`id\` VARCHAR(64) NOT NULL PRIMARY KEY,
   \`absen_no\` INT NOT NULL,
   \`nis\` VARCHAR(64) NOT NULL,
@@ -447,7 +466,7 @@ function writeMysqlDumpFromSnapshot(snapshot: ExportableSnapshot): void {
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
   lines.push('');
 
-  lines.push(`CREATE TABLE IF NOT EXISTS \`memasukan\` (
+  lines.push(`CREATE TABLE \`memasukan\` (
   \`id\` VARCHAR(80) NOT NULL PRIMARY KEY,
   \`date\` VARCHAR(16) NOT NULL,
   \`type\` VARCHAR(16) NOT NULL DEFAULT 'masuk',
@@ -464,7 +483,7 @@ function writeMysqlDumpFromSnapshot(snapshot: ExportableSnapshot): void {
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
   lines.push('');
 
-  lines.push(`CREATE TABLE IF NOT EXISTS \`pengeluaran\` (
+  lines.push(`CREATE TABLE \`pengeluaran\` (
   \`id\` VARCHAR(80) NOT NULL PRIMARY KEY,
   \`date\` VARCHAR(16) NOT NULL,
   \`type\` VARCHAR(16) NOT NULL DEFAULT 'keluar',
@@ -481,7 +500,7 @@ function writeMysqlDumpFromSnapshot(snapshot: ExportableSnapshot): void {
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
   lines.push('');
 
-  lines.push(`CREATE TABLE IF NOT EXISTS \`monthly_dues\` (
+  lines.push(`CREATE TABLE \`monthly_dues\` (
   \`id\` VARCHAR(96) NOT NULL PRIMARY KEY,
   \`month\` VARCHAR(16) NOT NULL,
   \`student_id\` VARCHAR(64) NOT NULL,
@@ -497,7 +516,7 @@ function writeMysqlDumpFromSnapshot(snapshot: ExportableSnapshot): void {
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
   lines.push('');
 
-  lines.push(`CREATE TABLE IF NOT EXISTS \`attendance_records\` (
+  lines.push(`CREATE TABLE \`attendance_records\` (
   \`id\` VARCHAR(96) NOT NULL PRIMARY KEY,
   \`date\` VARCHAR(16) NOT NULL,
   \`student_id\` VARCHAR(64) NOT NULL,
@@ -514,13 +533,13 @@ function writeMysqlDumpFromSnapshot(snapshot: ExportableSnapshot): void {
 
   for (const tbl of ['detail_bulan', 'hapus_pemasukan', 'hapus_pengeluaran', 'hapus_siswa', 'hapus_user'] as const) {
     if (tbl === 'detail_bulan') {
-      lines.push(`CREATE TABLE IF NOT EXISTS \`detail_bulan\` (
+      lines.push(`CREATE TABLE \`detail_bulan\` (
   \`month\` VARCHAR(16) NOT NULL PRIMARY KEY,
   \`details_json\` LONGTEXT NOT NULL,
   \`updated_at\` VARCHAR(64) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
     } else {
-      lines.push(`CREATE TABLE IF NOT EXISTS \`${tbl}\` (
+      lines.push(`CREATE TABLE \`${tbl}\` (
   \`id\` VARCHAR(80) NOT NULL PRIMARY KEY,
   \`payload_json\` LONGTEXT NOT NULL,
   \`deleted_at\` VARCHAR(64) NOT NULL
@@ -529,31 +548,12 @@ function writeMysqlDumpFromSnapshot(snapshot: ExportableSnapshot): void {
     lines.push('');
   }
 
-  lines.push(`CREATE TABLE IF NOT EXISTS \`auth_sessions\` (
+  lines.push(`CREATE TABLE \`auth_sessions\` (
   \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   \`action\` VARCHAR(32) NOT NULL,
   \`user_json\` LONGTEXT NOT NULL,
   \`logged_at\` VARCHAR(64) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-  lines.push('');
-
-  lines.push('-- Bersihkan data lama agar isi tabel SQL selalu sinkron 100% dengan data/*.json');
-  for (const tbl of [
-    'attendance_records',
-    'monthly_dues',
-    'memasukan',
-    'pengeluaran',
-    'detail_bulan',
-    'hapus_pemasukan',
-    'hapus_pengeluaran',
-    'hapus_siswa',
-    'hapus_user',
-    'auth_sessions',
-    'students',
-    'class_settings',
-  ]) {
-    lines.push(`DELETE FROM \`${tbl}\`;`);
-  }
   lines.push('');
 
   const s = snapshot.settingsRow;
