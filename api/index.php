@@ -1356,6 +1356,14 @@ function saveLocalJsonDb(array $db, ?array $scopes = null): void
 
 function appendJsonArchiveEntry(string $pathKey, string $listKey, array $entry): void
 {
+    appendJsonArchiveEntries($pathKey, $listKey, [$entry]);
+}
+
+function appendJsonArchiveEntries(string $pathKey, string $listKey, array $entries): void
+{
+    if (count($entries) === 0) {
+        return;
+    }
     $paths = getSplitJsonDbPaths();
     $filePath = $paths[$pathKey] ?? null;
     if ($filePath === null) {
@@ -1370,7 +1378,9 @@ function appendJsonArchiveEntry(string $pathKey, string $listKey, array $entry):
             $list = array_values($existing['items']);
         }
     }
-    $list[] = $entry;
+    foreach ($entries as $entry) {
+        $list[] = $entry;
+    }
     writeJsonFileAtomic($filePath, [$listKey => $list], basename($filePath));
 }
 
@@ -1895,6 +1905,71 @@ function repoDeleteCashTransaction(?PDO $pdo, string $id): bool
         saveLocalJsonDb($db, ['pengeluaran']);
     }
     return true;
+}
+
+function repoDeleteAllCashTransactions(?PDO $pdo): array
+{
+    $now = isoNow();
+    if ($pdo instanceof PDO) {
+        $masukRows = $pdo->query('SELECT * FROM memasukan')->fetchAll();
+        $keluarRows = $pdo->query('SELECT * FROM pengeluaran')->fetchAll();
+
+        $archMasuk = $pdo->prepare('INSERT INTO hapus_pemasukan (id, payload_json, deleted_at) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE payload_json = ?, deleted_at = ?');
+        foreach ($masukRows as $mRow) {
+            $mapped = mapCashRow($mRow);
+            $mapped['deletedAt'] = $now;
+            $payloadJson = json_encode($mapped, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $archMasuk->execute([(string) $mapped['id'], $payloadJson, $now, $payloadJson, $now]);
+        }
+
+        $archKeluar = $pdo->prepare('INSERT INTO hapus_pengeluaran (id, payload_json, deleted_at) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE payload_json = ?, deleted_at = ?');
+        foreach ($keluarRows as $kRow) {
+            $mapped = mapCashRow($kRow);
+            $mapped['deletedAt'] = $now;
+            $payloadJson = json_encode($mapped, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $archKeluar->execute([(string) $mapped['id'], $payloadJson, $now, $payloadJson, $now]);
+        }
+
+        $pdo->exec('DELETE FROM memasukan');
+        $pdo->exec('DELETE FROM pengeluaran');
+
+        $masukCount = count($masukRows);
+        $keluarCount = count($keluarRows);
+        return [
+            'deletedCount' => $masukCount + $keluarCount,
+            'deletedMasukCount' => $masukCount,
+            'deletedKeluarCount' => $keluarCount,
+        ];
+    }
+
+    $db = loadLocalJsonDb();
+    $masukArchive = [];
+    $keluarArchive = [];
+    foreach ($db['cashTransactions'] as $tx) {
+        $entry = $tx;
+        $entry['deletedAt'] = $now;
+        if (($tx['type'] ?? 'masuk') === 'masuk') {
+            $masukArchive[] = $entry;
+        } else {
+            $keluarArchive[] = $entry;
+        }
+    }
+    if (count($masukArchive) > 0) {
+        appendJsonArchiveEntries('hapus_pemasukan', 'deletedTransactions', $masukArchive);
+    }
+    if (count($keluarArchive) > 0) {
+        appendJsonArchiveEntries('hapus_pengeluaran', 'deletedTransactions', $keluarArchive);
+    }
+    $db['cashTransactions'] = [];
+    saveLocalJsonDb($db, ['memasukan', 'pengeluaran']);
+
+    $masukCount = count($masukArchive);
+    $keluarCount = count($keluarArchive);
+    return [
+        'deletedCount' => $masukCount + $keluarCount,
+        'deletedMasukCount' => $masukCount,
+        'deletedKeluarCount' => $keluarCount,
+    ];
 }
 
 function ensureMonthDuesExist(?PDO $pdo, string $month): array
@@ -2433,6 +2508,1087 @@ function repoDeleteStudent(?PDO $pdo, string $id): bool
     appendJsonArchiveEntry('hapus_siswa', 'deletedStudents', $deletedStudent);
     saveLocalJsonDb($db, ['siswa', 'tagihan', 'absensi']);
     return true;
+}
+
+// =========================================================================
+// REPOSITORY BACKUP & RESTORE DATA APLIKASI
+// =========================================================================
+
+function repoGetBackupDir(): string
+{
+    return DATA_DIR . DIRECTORY_SEPARATOR . 'backups';
+}
+
+function repoIsValidBackupId(string $id): bool
+{
+    return preg_match('/^[a-zA-Z0-9_-]{4,80}$/', $id) === 1;
+}
+
+function repoFormatSlug(string $value): string
+{
+    $slug = strtolower((string) preg_replace('/[^a-zA-Z0-9]+/', '-', $value));
+    $slug = trim($slug, '-');
+    return $slug !== '' ? $slug : 'kelas';
+}
+
+function repoCollectBackupUploads(): array
+{
+    if (!is_dir(UPLOAD_DIR)) {
+        return [];
+    }
+    $entries = @scandir(UPLOAD_DIR);
+    if (!is_array($entries)) {
+        return [];
+    }
+    $items = [];
+    $totalBytes = 0;
+    $maxTotalBytes = 16 * 1024 * 1024;
+    foreach ($entries as $entry) {
+        if ($entry === '.' || $entry === '..') {
+            continue;
+        }
+        if (preg_match('/^[a-f0-9-]+\.(jpg|jpeg|png|webp|gif|svg|ico|pdf)$/i', $entry) !== 1) {
+            continue;
+        }
+        $target = UPLOAD_DIR . DIRECTORY_SEPARATOR . $entry;
+        if (!is_file($target)) {
+            continue;
+        }
+        $size = @filesize($target);
+        if (!is_int($size) || $size <= 0 || $size > 10 * 1024 * 1024) {
+            continue;
+        }
+        if ($totalBytes + $size > $maxTotalBytes) {
+            continue;
+        }
+        $raw = @file_get_contents($target);
+        if (!is_string($raw)) {
+            continue;
+        }
+        $totalBytes += strlen($raw);
+        $items[] = [
+            'fileName' => $entry,
+            'dataBase64' => base64_encode($raw),
+        ];
+    }
+    return $items;
+}
+
+function repoExportFullSnapshot(?PDO $pdo): array
+{
+    if ($pdo instanceof PDO) {
+        $settingsRow = getSettingsRow($pdo);
+        $studentRows = $pdo->query('SELECT * FROM students ORDER BY absen_no ASC')->fetchAll();
+        $masukRows = $pdo->query('SELECT * FROM memasukan')->fetchAll();
+        $keluarRows = $pdo->query('SELECT * FROM pengeluaran')->fetchAll();
+        $dueRows = $pdo->query('SELECT * FROM monthly_dues')->fetchAll();
+        $attRows = $pdo->query('SELECT * FROM attendance_records')->fetchAll();
+        $detailRows = $pdo->query('SELECT month, details_json FROM detail_bulan')->fetchAll();
+
+        $studentHashes = [];
+        $studentsList = [];
+        foreach ($studentRows as $r) {
+            $mapped = mapStudentRow($r);
+            $studentsList[] = $mapped;
+            if (!empty($r['password_hash'])) {
+                $studentHashes[(string) $mapped['id']] = (string) $r['password_hash'];
+            }
+        }
+
+        $detailBulan = [];
+        foreach ($detailRows as $dr) {
+            $mKey = (string) ($dr['month'] ?? '');
+            if ($mKey === '') {
+                continue;
+            }
+            $dec = json_decode((string) ($dr['details_json'] ?? '{}'), true);
+            $detailBulan[$mKey] = is_array($dec) ? $dec : [];
+        }
+
+        return [
+            'settings' => mapSettingsRow($settingsRow),
+            'students' => $studentsList,
+            'cashTransactions' => array_map('mapCashRow', array_merge($masukRows, $keluarRows)),
+            'monthlyDues' => array_map('mapDueRow', $dueRows),
+            'attendanceRecords' => array_map('mapAttendanceRow', $attRows),
+            'detailBulan' => $detailBulan,
+            'auth' => [
+                'adminPasswordHash' => !empty($settingsRow['admin_password_hash']) ? (string) $settingsRow['admin_password_hash'] : null,
+                'studentPasswordHashes' => $studentHashes,
+            ],
+        ];
+    }
+
+    $db = loadLocalJsonDb();
+    $paths = getSplitJsonDbPaths();
+    $detailDecoded = readJsonFileArray($paths['detail_bulan']);
+    $studentHashes = $db['auth']['studentPasswordHashes'] ?? [];
+    $students = array_map(static function (array $s) use ($studentHashes): array {
+        $sid = (string) ($s['id'] ?? '');
+        $s['hasPassword'] = !empty($studentHashes[$sid]);
+        return $s;
+    }, $db['students']);
+    usort($students, static fn (array $a, array $b): int => ((int) ($a['absenNo'] ?? 0)) <=> ((int) ($b['absenNo'] ?? 0)));
+
+    return [
+        'settings' => $db['settings'],
+        'students' => $students,
+        'cashTransactions' => $db['cashTransactions'],
+        'monthlyDues' => $db['monthlyDues'],
+        'attendanceRecords' => $db['attendanceRecords'],
+        'detailBulan' => is_array($detailDecoded) ? $detailDecoded : [],
+        'auth' => [
+            'adminPasswordHash' => $db['auth']['adminPasswordHash'] ?? null,
+            'studentPasswordHashes' => is_array($studentHashes) ? $studentHashes : [],
+        ],
+    ];
+}
+
+function repoBuildBackupPayload(?PDO $pdo): array
+{
+    $snapshot = repoExportFullSnapshot($pdo);
+    $uploads = repoCollectBackupUploads();
+    $summary = [
+        'students' => count($snapshot['students']),
+        'cashTransactions' => count($snapshot['cashTransactions']),
+        'monthlyDues' => count($snapshot['monthlyDues']),
+        'attendanceRecords' => count($snapshot['attendanceRecords']),
+        'uploads' => count($uploads),
+    ];
+
+    return [
+        'format' => 'ruangkelas-backup',
+        'version' => 1,
+        'exportedAt' => isoNow(),
+        'dbDriver' => ($pdo instanceof PDO) ? 'mysql' : 'json',
+        'summary' => $summary,
+        'data' => [
+            'settings' => $snapshot['settings'],
+            'students' => $snapshot['students'],
+            'cashTransactions' => $snapshot['cashTransactions'],
+            'monthlyDues' => $snapshot['monthlyDues'],
+            'attendanceRecords' => $snapshot['attendanceRecords'],
+            'detailBulan' => $snapshot['detailBulan'] ?? [],
+            'auth' => $snapshot['auth'],
+        ],
+        'uploads' => $uploads,
+    ];
+}
+
+function sqlEscapeLiteralPhp($val): string
+{
+    if ($val === null) {
+        return 'NULL';
+    }
+    if (is_int($val) || is_float($val)) {
+        return is_finite((float) $val) ? (string) $val : 'NULL';
+    }
+    if (is_bool($val)) {
+        return $val ? '1' : '0';
+    }
+    $str = (string) $val;
+    $str = str_replace(
+        ['\\', "\0", "\n", "\r", "\x1a", "'"],
+        ['\\\\', '\\0', '\\n', '\\r', '\\Z', "\\'"],
+        $str
+    );
+    return "'{$str}'";
+}
+
+function formatSqlInsertBatchesPhp(string $table, array $columns, array $rows, int $batchSize = 100): array
+{
+    if (count($rows) === 0) {
+        return [];
+    }
+    $colList = implode(', ', array_map(static fn (string $c): string => "`{$c}`", $columns));
+    $statements = [];
+    foreach (array_chunk($rows, $batchSize) as $batch) {
+        $valuesList = [];
+        foreach ($batch as $row) {
+            $escaped = array_map('sqlEscapeLiteralPhp', $row);
+            $valuesList[] = '(' . implode(', ', $escaped) . ')';
+        }
+        $statements[] = "INSERT INTO `{$table}` ({$colList}) VALUES\n  " . implode(",\n  ", $valuesList) . ';';
+    }
+    return $statements;
+}
+
+function repoGenerateLiveMysqlSqlDump(?PDO $pdo): string
+{
+    $snapshot = repoExportFullSnapshot($pdo);
+    $s = $snapshot['settings'];
+    $studentHashes = $snapshot['auth']['studentPasswordHashes'] ?? [];
+    $nowIso = isoNow();
+
+    $lines = [];
+    $lines[] = '-- ============================================================';
+    $lines[] = "-- RuangKelas — Backup MySQL Dump ({$s['className']} - {$s['schoolName']})";
+    $lines[] = "-- Generated: {$nowIso}";
+    $lines[] = '-- ============================================================';
+    $lines[] = '';
+    $lines[] = 'SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";';
+    $lines[] = 'SET time_zone = "+00:00";';
+    $lines[] = 'SET NAMES utf8mb4;';
+    $lines[] = 'SET FOREIGN_KEY_CHECKS = 0;';
+    $lines[] = '';
+
+    foreach (['attendance_records', 'monthly_dues', 'memasukan', 'pengeluaran', 'detail_bulan', 'students', 'class_settings'] as $tbl) {
+        $lines[] = "DROP TABLE IF EXISTS `{$tbl}`;";
+    }
+    $lines[] = '';
+
+    $lines[] = "CREATE TABLE `class_settings` (\n  `id` INT NOT NULL PRIMARY KEY,\n  `class_name` VARCHAR(80) NOT NULL,\n  `school_name` VARCHAR(160) NOT NULL,\n  `academic_year` VARCHAR(40) NOT NULL,\n  `homeroom_teacher` VARCHAR(120) NOT NULL,\n  `homeroom_avatar_url` LONGTEXT NULL,\n  `treasurer_name` VARCHAR(120) NOT NULL,\n  `monthly_due_amount` INT NOT NULL,\n  `due_day_of_month` INT NOT NULL,\n  `reminder_template` LONGTEXT NOT NULL,\n  `admin_password_hash` VARCHAR(255) NULL,\n  `school_logo_url` LONGTEXT NULL,\n  `website_icon_url` LONGTEXT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;";
+    $lines[] = '';
+
+    $lines[] = "CREATE TABLE `students` (\n  `id` VARCHAR(64) NOT NULL PRIMARY KEY,\n  `absen_no` INT NOT NULL,\n  `nis` VARCHAR(64) NOT NULL,\n  `name` VARCHAR(160) NOT NULL,\n  `gender` VARCHAR(8) NOT NULL,\n  `phone` VARCHAR(64) NOT NULL DEFAULT '',\n  `parent_phone` VARCHAR(64) NOT NULL DEFAULT '',\n  `role` VARCHAR(80) NULL,\n  `avatar_url` LONGTEXT NULL,\n  `password_hash` VARCHAR(255) NULL,\n  INDEX `idx_students_nis` (`nis`),\n  INDEX `idx_students_absen` (`absen_no`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;";
+    $lines[] = '';
+
+    $lines[] = "CREATE TABLE `memasukan` (\n  `id` VARCHAR(80) NOT NULL PRIMARY KEY,\n  `date` VARCHAR(16) NOT NULL,\n  `type` VARCHAR(16) NOT NULL DEFAULT 'masuk',\n  `category` VARCHAR(80) NOT NULL,\n  `description` LONGTEXT NOT NULL,\n  `amount` INT NOT NULL,\n  `student_id` VARCHAR(64) NULL,\n  `due_month` VARCHAR(16) NULL,\n  `due_week` INT NULL,\n  `recorded_by` VARCHAR(120) NOT NULL,\n  `created_at` VARCHAR(64) NOT NULL,\n  INDEX `idx_memasukan_date` (`date`),\n  INDEX `idx_memasukan_student` (`student_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;";
+    $lines[] = '';
+
+    $lines[] = "CREATE TABLE `pengeluaran` (\n  `id` VARCHAR(80) NOT NULL PRIMARY KEY,\n  `date` VARCHAR(16) NOT NULL,\n  `type` VARCHAR(16) NOT NULL DEFAULT 'keluar',\n  `category` VARCHAR(80) NOT NULL,\n  `description` LONGTEXT NOT NULL,\n  `amount` INT NOT NULL,\n  `student_id` VARCHAR(64) NULL,\n  `due_month` VARCHAR(16) NULL,\n  `due_week` INT NULL,\n  `recorded_by` VARCHAR(120) NOT NULL,\n  `created_at` VARCHAR(64) NOT NULL,\n  INDEX `idx_pengeluaran_date` (`date`),\n  INDEX `idx_pengeluaran_student` (`student_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;";
+    $lines[] = '';
+
+    $lines[] = "CREATE TABLE `monthly_dues` (\n  `id` VARCHAR(96) NOT NULL PRIMARY KEY,\n  `month` VARCHAR(16) NOT NULL,\n  `student_id` VARCHAR(64) NOT NULL,\n  `amount` INT NOT NULL,\n  `status` VARCHAR(32) NOT NULL,\n  `paid_weeks` LONGTEXT NOT NULL,\n  `paid_at` VARCHAR(64) NULL,\n  `last_reminded_at` VARCHAR(64) NULL,\n  `reminder_count` INT NOT NULL DEFAULT 0,\n  `note` LONGTEXT NULL,\n  INDEX `idx_dues_month` (`month`),\n  CONSTRAINT `fk_dues_student` FOREIGN KEY (`student_id`) REFERENCES `students`(`id`) ON DELETE CASCADE\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;";
+    $lines[] = '';
+
+    $lines[] = "CREATE TABLE `attendance_records` (\n  `id` VARCHAR(96) NOT NULL PRIMARY KEY,\n  `date` VARCHAR(16) NOT NULL,\n  `student_id` VARCHAR(64) NOT NULL,\n  `status` VARCHAR(24) NOT NULL,\n  `reason` LONGTEXT NULL,\n  `proof_url` LONGTEXT NULL,\n  `proof_file_name` VARCHAR(255) NULL,\n  `proof_mime_type` VARCHAR(120) NULL,\n  `recorded_at` VARCHAR(64) NOT NULL,\n  INDEX `idx_att_date` (`date`),\n  CONSTRAINT `fk_att_student` FOREIGN KEY (`student_id`) REFERENCES `students`(`id`) ON DELETE CASCADE\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;";
+    $lines[] = '';
+
+    $lines[] = "CREATE TABLE `detail_bulan` (\n  `month` VARCHAR(16) NOT NULL PRIMARY KEY,\n  `details_json` LONGTEXT NOT NULL,\n  `updated_at` VARCHAR(64) NOT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;";
+    $lines[] = '';
+
+    foreach (['hapus_pemasukan', 'hapus_pengeluaran', 'hapus_siswa', 'hapus_user'] as $tbl) {
+        $lines[] = "CREATE TABLE IF NOT EXISTS `{$tbl}` (\n  `id` VARCHAR(80) NOT NULL PRIMARY KEY,\n  `payload_json` LONGTEXT NOT NULL,\n  `deleted_at` VARCHAR(64) NOT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;";
+        $lines[] = '';
+    }
+
+    $lines[] = "CREATE TABLE IF NOT EXISTS `auth_sessions` (\n  `id` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,\n  `action` VARCHAR(32) NOT NULL,\n  `user_json` LONGTEXT NOT NULL,\n  `logged_at` VARCHAR(64) NOT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;";
+    $lines[] = '';
+
+    foreach (formatSqlInsertBatchesPhp(
+        'class_settings',
+        ['id', 'class_name', 'school_name', 'academic_year', 'homeroom_teacher', 'homeroom_avatar_url', 'treasurer_name', 'monthly_due_amount', 'due_day_of_month', 'reminder_template', 'admin_password_hash', 'school_logo_url', 'website_icon_url'],
+        [[
+            1,
+            $s['className'],
+            $s['schoolName'],
+            $s['academicYear'],
+            $s['homeroomTeacher'],
+            $s['homeroomAvatarUrl'] ?? null,
+            $s['treasurerName'],
+            (int) $s['monthlyDueAmount'],
+            (int) $s['dueDayOfMonth'],
+            $s['reminderTemplate'],
+            $snapshot['auth']['adminPasswordHash'] ?? null,
+            $s['schoolLogoUrl'] ?? null,
+            $s['websiteIconUrl'] ?? null,
+        ]]
+    ) as $stmt) {
+        $lines[] = $stmt;
+    }
+    $lines[] = '';
+
+    $studentRows = [];
+    foreach ($snapshot['students'] as $st) {
+        $sid = (string) $st['id'];
+        $studentRows[] = [
+            $sid,
+            (int) $st['absenNo'],
+            $st['nis'],
+            $st['name'],
+            $st['gender'],
+            $st['phone'] ?? '',
+            $st['parentPhone'] ?? '',
+            $st['role'] ?? null,
+            $st['avatarUrl'] ?? null,
+            $studentHashes[$sid] ?? null,
+        ];
+    }
+    foreach (formatSqlInsertBatchesPhp(
+        'students',
+        ['id', 'absen_no', 'nis', 'name', 'gender', 'phone', 'parent_phone', 'role', 'avatar_url', 'password_hash'],
+        $studentRows
+    ) as $stmt) {
+        $lines[] = $stmt;
+    }
+    $lines[] = '';
+
+    $masukRows = [];
+    $keluarRows = [];
+    foreach ($snapshot['cashTransactions'] as $tx) {
+        $rowArr = [
+            $tx['id'],
+            $tx['date'],
+            $tx['type'],
+            $tx['category'],
+            $tx['description'],
+            (int) $tx['amount'],
+            $tx['studentId'] ?? null,
+            $tx['dueMonth'] ?? null,
+            isset($tx['dueWeek']) ? (int) $tx['dueWeek'] : null,
+            $tx['recordedBy'],
+            $tx['createdAt'],
+        ];
+        if (($tx['type'] ?? 'masuk') === 'masuk') {
+            $masukRows[] = $rowArr;
+        } else {
+            $keluarRows[] = $rowArr;
+        }
+    }
+    foreach (formatSqlInsertBatchesPhp(
+        'memasukan',
+        ['id', 'date', 'type', 'category', 'description', 'amount', 'student_id', 'due_month', 'due_week', 'recorded_by', 'created_at'],
+        $masukRows
+    ) as $stmt) {
+        $lines[] = $stmt;
+    }
+    $lines[] = '';
+    foreach (formatSqlInsertBatchesPhp(
+        'pengeluaran',
+        ['id', 'date', 'type', 'category', 'description', 'amount', 'student_id', 'due_month', 'due_week', 'recorded_by', 'created_at'],
+        $keluarRows
+    ) as $stmt) {
+        $lines[] = $stmt;
+    }
+    $lines[] = '';
+
+    $dueRows = [];
+    foreach ($snapshot['monthlyDues'] as $d) {
+        $dueRows[] = [
+            $d['id'],
+            $d['month'],
+            $d['studentId'],
+            (int) $d['amount'],
+            $d['status'],
+            json_encode(isset($d['paidWeeks']) && is_array($d['paidWeeks']) ? array_values($d['paidWeeks']) : []),
+            $d['paidAt'] ?? null,
+            $d['lastRemindedAt'] ?? null,
+            (int) ($d['reminderCount'] ?? 0),
+            $d['note'] ?? null,
+        ];
+    }
+    foreach (formatSqlInsertBatchesPhp(
+        'monthly_dues',
+        ['id', 'month', 'student_id', 'amount', 'status', 'paid_weeks', 'paid_at', 'last_reminded_at', 'reminder_count', 'note'],
+        $dueRows
+    ) as $stmt) {
+        $lines[] = $stmt;
+    }
+    $lines[] = '';
+
+    $attRows = [];
+    foreach ($snapshot['attendanceRecords'] as $r) {
+        $attRows[] = [
+            $r['id'],
+            $r['date'],
+            $r['studentId'],
+            $r['status'],
+            $r['reason'] ?? null,
+            $r['proofUrl'] ?? null,
+            $r['proofFileName'] ?? null,
+            $r['proofMimeType'] ?? null,
+            $r['recordedAt'],
+        ];
+    }
+    foreach (formatSqlInsertBatchesPhp(
+        'attendance_records',
+        ['id', 'date', 'student_id', 'status', 'reason', 'proof_url', 'proof_file_name', 'proof_mime_type', 'recorded_at'],
+        $attRows
+    ) as $stmt) {
+        $lines[] = $stmt;
+    }
+    $lines[] = '';
+
+    if (isset($snapshot['detailBulan']) && is_array($snapshot['detailBulan']) && count($snapshot['detailBulan']) > 0) {
+        $detailRows = [];
+        foreach ($snapshot['detailBulan'] as $mKey => $obj) {
+            if ((string) $mKey === '') {
+                continue;
+            }
+            $detailRows[] = [
+                (string) $mKey,
+                json_encode($obj ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                $nowIso,
+            ];
+        }
+        foreach (formatSqlInsertBatchesPhp('detail_bulan', ['month', 'details_json', 'updated_at'], $detailRows) as $stmt) {
+            $lines[] = $stmt;
+        }
+        $lines[] = '';
+    }
+
+    $lines[] = 'SET FOREIGN_KEY_CHECKS = 1;';
+    $lines[] = '';
+    return implode("\n", $lines);
+}
+
+function repoSaveServerSnapshot(?PDO $pdo, string $reason = 'manual'): array
+{
+    $backupDir = repoGetBackupDir();
+    if (!is_dir($backupDir) && !@mkdir($backupDir, 0755, true)) {
+        throw new RuntimeException('Folder data/backups/ tidak dapat dibuat.');
+    }
+
+    $payload = repoBuildBackupPayload($pdo);
+    $stamp = str_replace([':', '.'], '-', $payload['exportedAt']);
+    $prefix = $reason === 'auto-pre-restore' ? 'auto' : 'manual';
+    $randHex = substr(bin2hex(random_bytes(3)), 0, 6);
+    $id = "snap-{$prefix}-{$stamp}-{$randHex}";
+    $fileName = "{$id}.json";
+    $targetPath = $backupDir . DIRECTORY_SEPARATOR . $fileName;
+
+    $meta = [
+        'id' => $id,
+        'fileName' => $fileName,
+        'createdAt' => $payload['exportedAt'],
+        'reason' => $reason === 'auto-pre-restore' ? 'auto-pre-restore' : 'manual',
+        'className' => (string) $payload['data']['settings']['className'],
+        'schoolName' => (string) $payload['data']['settings']['schoolName'],
+        'sizeBytes' => 0,
+        'summary' => $payload['summary'],
+    ];
+
+    $rawJson = json_encode(['meta' => $meta, 'payload' => $payload], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($rawJson === false) {
+        throw new RuntimeException('Gagal mengodekan snapshot cadangan.');
+    }
+    $meta['sizeBytes'] = strlen($rawJson);
+    $rawJson = json_encode(['meta' => $meta, 'payload' => $payload], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($rawJson === false) {
+        throw new RuntimeException('Gagal mengodekan snapshot cadangan.');
+    }
+
+    $tmpPath = $targetPath . '.tmp.' . getmypid();
+    if (@file_put_contents($tmpPath, $rawJson, LOCK_EX) === false || !@rename($tmpPath, $targetPath)) {
+        @unlink($tmpPath);
+        if (@file_put_contents($targetPath, $rawJson, LOCK_EX) === false) {
+            throw new RuntimeException('Gagal menyimpan file snapshot cadangan ke server.');
+        }
+    }
+
+    $metaPath = $backupDir . DIRECTORY_SEPARATOR . "{$id}.meta.json";
+    $metaJson = json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($metaJson !== false) {
+        @file_put_contents($metaPath, $metaJson, LOCK_EX);
+    }
+
+    // Pertahankan maksimal 12 snapshot terbaru
+    $entries = @scandir($backupDir);
+    if (is_array($entries)) {
+        $snapFiles = [];
+        foreach ($entries as $entry) {
+            if (!str_ends_with($entry, '.json') || str_ends_with($entry, '.meta.json')) {
+                continue;
+            }
+            $full = $backupDir . DIRECTORY_SEPARATOR . $entry;
+            if (is_file($full)) {
+                $snapFiles[] = ['path' => $full, 'mtime' => (int) @filemtime($full)];
+            }
+        }
+        usort($snapFiles, static fn (array $a, array $b): int => $b['mtime'] <=> $a['mtime']);
+        foreach (array_slice($snapFiles, 12) as $old) {
+            @unlink($old['path']);
+            $oldMeta = preg_replace('/\.json$/', '.meta.json', $old['path']);
+            if (is_string($oldMeta) && is_file($oldMeta)) {
+                @unlink($oldMeta);
+            }
+        }
+    }
+
+    return ['meta' => $meta, 'payload' => $payload];
+}
+
+function repoListServerSnapshots(): array
+{
+    $backupDir = repoGetBackupDir();
+    if (!is_dir($backupDir)) {
+        return [];
+    }
+    $entries = @scandir($backupDir);
+    if (!is_array($entries)) {
+        return [];
+    }
+
+    $results = [];
+    foreach ($entries as $file) {
+        if (!str_ends_with($file, '.json') || str_ends_with($file, '.meta.json')) {
+            continue;
+        }
+        $target = $backupDir . DIRECTORY_SEPARATOR . $file;
+        if (!is_file($target)) {
+            continue;
+        }
+        $statSize = (int) @filesize($target);
+        $metaPath = preg_replace('/\.json$/', '.meta.json', $target);
+        if (is_string($metaPath) && is_file($metaPath)) {
+            $sidecar = readJsonFileArray($metaPath);
+            if (is_array($sidecar) && !empty($sidecar['id']) && isset($sidecar['summary'])) {
+                $sidecar['sizeBytes'] = (int) ($sidecar['sizeBytes'] ?: $statSize);
+                $results[] = $sidecar;
+                continue;
+            }
+        }
+
+        $parsed = readJsonFileArray($target);
+        if (is_array($parsed) && isset($parsed['meta'], $parsed['payload']['data']) && !empty($parsed['meta']['id'])) {
+            $item = $parsed['meta'];
+            $item['sizeBytes'] = (int) ($item['sizeBytes'] ?: $statSize);
+            $results[] = $item;
+            if (is_string($metaPath)) {
+                $encMeta = json_encode($item, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                if ($encMeta !== false) {
+                    @file_put_contents($metaPath, $encMeta, LOCK_EX);
+                }
+            }
+        }
+    }
+
+    usort($results, static fn (array $a, array $b): int => strcmp((string) ($b['createdAt'] ?? ''), (string) ($a['createdAt'] ?? '')));
+    return $results;
+}
+
+function repoReadServerSnapshotById(string $id): ?array
+{
+    if (!repoIsValidBackupId($id)) {
+        return null;
+    }
+    $target = repoGetBackupDir() . DIRECTORY_SEPARATOR . "{$id}.json";
+    if (!is_file($target)) {
+        return null;
+    }
+    $parsed = readJsonFileArray($target);
+    if (!is_array($parsed) || !isset($parsed['payload']) || !is_array($parsed['payload'])) {
+        return null;
+    }
+    return $parsed['payload'];
+}
+
+function repoDeleteServerSnapshot(string $id): bool
+{
+    if (!repoIsValidBackupId($id)) {
+        return false;
+    }
+    $backupDir = repoGetBackupDir();
+    $target = $backupDir . DIRECTORY_SEPARATOR . "{$id}.json";
+    if (!is_file($target)) {
+        return false;
+    }
+    $deleted = @unlink($target);
+    $metaTarget = $backupDir . DIRECTORY_SEPARATOR . "{$id}.meta.json";
+    if (is_file($metaTarget)) {
+        @unlink($metaTarget);
+    }
+    return $deleted;
+}
+
+function repoValidateAndNormalizeBackup($raw): array
+{
+    if (!is_array($raw) || array_keys($raw) === range(0, count($raw) - 1) && count($raw) > 0) {
+        throw new RuntimeException('Format file backup tidak valid (harus berupa objek JSON).');
+    }
+    if (isset($raw['format']) && $raw['format'] !== 'ruangkelas-backup') {
+        throw new RuntimeException('Format file backup tidak dikenali oleh RuangKelas.');
+    }
+
+    $rootData = (isset($raw['data']) && is_array($raw['data'])) ? $raw['data'] : $raw;
+    $rawSettings = $rootData['settings'] ?? null;
+    if (!is_array($rawSettings)) {
+        throw new RuntimeException('File backup tidak memiliki data pengaturan kelas (settings).');
+    }
+
+    $className = is_string($rawSettings['className'] ?? null) ? safeMbSubstr(trim((string) $rawSettings['className']), 0, 40) : '';
+    $schoolName = is_string($rawSettings['schoolName'] ?? null) ? safeMbSubstr(trim((string) $rawSettings['schoolName']), 0, 80) : '';
+    $academicYear = is_string($rawSettings['academicYear'] ?? null) && trim((string) $rawSettings['academicYear']) !== ''
+        ? safeMbSubstr(trim((string) $rawSettings['academicYear']), 0, 20)
+        : '2026/2027';
+    $homeroomTeacher = is_string($rawSettings['homeroomTeacher'] ?? null) && trim((string) $rawSettings['homeroomTeacher']) !== ''
+        ? safeMbSubstr(trim((string) $rawSettings['homeroomTeacher']), 0, 80)
+        : 'Wali Kelas';
+    $treasurerName = is_string($rawSettings['treasurerName'] ?? null) && trim((string) $rawSettings['treasurerName']) !== ''
+        ? safeMbSubstr(trim((string) $rawSettings['treasurerName']), 0, 80)
+        : 'Bendahara Kelas';
+    if ($className === '' || $schoolName === '') {
+        throw new RuntimeException('Data kelas atau nama sekolah di dalam file backup tidak lengkap.');
+    }
+
+    $dueAmtRaw = (float) ($rawSettings['monthlyDueAmount'] ?? 20000);
+    $dueDayRaw = (int) ($rawSettings['dueDayOfMonth'] ?? 10);
+    $settings = [
+        'className' => $className,
+        'schoolName' => $schoolName,
+        'academicYear' => $academicYear,
+        'homeroomTeacher' => $homeroomTeacher,
+        'treasurerName' => $treasurerName,
+        'monthlyDueAmount' => ($dueAmtRaw >= 1000) ? (int) round($dueAmtRaw) : 20000,
+        'dueDayOfMonth' => ($dueDayRaw >= 1 && $dueDayRaw <= 28) ? $dueDayRaw : 10,
+        'reminderTemplate' => is_string($rawSettings['reminderTemplate'] ?? null) && trim((string) $rawSettings['reminderTemplate']) !== ''
+            ? safeMbSubstr(trim((string) $rawSettings['reminderTemplate']), 0, 600)
+            : 'Mohon melunasi kas kelas.',
+    ];
+    if (isSafeProofUrl($rawSettings['homeroomAvatarUrl'] ?? null)) {
+        $settings['homeroomAvatarUrl'] = (string) $rawSettings['homeroomAvatarUrl'];
+    }
+    if (isSafeProofUrl($rawSettings['schoolLogoUrl'] ?? null)) {
+        $settings['schoolLogoUrl'] = (string) $rawSettings['schoolLogoUrl'];
+    }
+    if (isSafeProofUrl($rawSettings['websiteIconUrl'] ?? null)) {
+        $settings['websiteIconUrl'] = (string) $rawSettings['websiteIconUrl'];
+    }
+
+    if (!isset($rootData['students']) || !is_array($rootData['students'])) {
+        throw new RuntimeException('File backup tidak memiliki daftar siswa (students).');
+    }
+    $seenStudentIds = [];
+    $studentsList = [];
+    foreach ($rootData['students'] as $st) {
+        if (!is_array($st)) {
+            throw new RuntimeException('Data salah satu siswa di file backup tidak valid.');
+        }
+        $id = is_string($st['id'] ?? null) ? safeMbSubstr(trim((string) $st['id']), 0, 64) : '';
+        $name = is_string($st['name'] ?? null) ? safeMbSubstr(trim((string) $st['name']), 0, 80) : '';
+        $nis = is_string($st['nis'] ?? null) ? safeMbSubstr(trim((string) $st['nis']), 0, 20) : '';
+        $absenNo = (int) ($st['absenNo'] ?? 0);
+        if ($id === '' || $name === '' || $nis === '' || $absenNo < 1) {
+            throw new RuntimeException('Terdapat data siswa tanpa ID, NIS, nama, atau nomor absen yang valid.');
+        }
+        if (isset($seenStudentIds[$id])) {
+            continue;
+        }
+        $seenStudentIds[$id] = true;
+        $cleanSt = [
+            'id' => $id,
+            'absenNo' => $absenNo,
+            'nis' => $nis,
+            'name' => $name,
+            'gender' => (($st['gender'] ?? 'L') === 'P') ? 'P' : 'L',
+            'phone' => is_string($st['phone'] ?? null) ? safeMbSubstr(trim((string) $st['phone']), 0, 24) : '',
+            'parentPhone' => is_string($st['parentPhone'] ?? null) ? safeMbSubstr(trim((string) $st['parentPhone']), 0, 24) : '',
+        ];
+        if (is_string($st['role'] ?? null) && trim((string) $st['role']) !== '') {
+            $cleanSt['role'] = safeMbSubstr(trim((string) $st['role']), 0, 40);
+        }
+        if (isSafeProofUrl($st['avatarUrl'] ?? null)) {
+            $cleanSt['avatarUrl'] = (string) $st['avatarUrl'];
+        }
+        $studentsList[] = $cleanSt;
+    }
+
+    if (!isset($rootData['cashTransactions']) || !is_array($rootData['cashTransactions'])) {
+        throw new RuntimeException('File backup tidak memiliki data transaksi kas (cashTransactions).');
+    }
+    $seenTxIds = [];
+    $cashList = [];
+    foreach ($rootData['cashTransactions'] as $tx) {
+        if (!is_array($tx)) {
+            throw new RuntimeException('Terdapat transaksi kas yang formatnya tidak valid.');
+        }
+        $id = is_string($tx['id'] ?? null) ? safeMbSubstr(trim((string) $tx['id']), 0, 80) : '';
+        $type = $tx['type'] ?? '';
+        $amount = $tx['amount'] ?? null;
+        if (
+            $id === '' ||
+            !isValidDateString($tx['date'] ?? null) ||
+            ($type !== 'masuk' && $type !== 'keluar') ||
+            !is_string($tx['category'] ?? null) ||
+            !is_string($tx['description'] ?? null) ||
+            !is_numeric($amount) ||
+            (float) $amount < 0
+        ) {
+            throw new RuntimeException('Terdapat data transaksi kas yang tidak valid di dalam file backup.');
+        }
+        if (isset($seenTxIds[$id])) {
+            continue;
+        }
+        $seenTxIds[$id] = true;
+        $cleanTx = [
+            'id' => $id,
+            'date' => (string) $tx['date'],
+            'type' => $type,
+            'category' => safeMbSubstr(trim((string) $tx['category']), 0, 60) ?: 'Umum',
+            'description' => safeMbSubstr(trim((string) $tx['description']), 0, 240) ?: '-',
+            'amount' => (int) round((float) $amount),
+            'recordedBy' => (is_string($tx['recordedBy'] ?? null) && trim((string) $tx['recordedBy']) !== '')
+                ? safeMbSubstr(trim((string) $tx['recordedBy']), 0, 80)
+                : $settings['treasurerName'],
+            'createdAt' => (is_string($tx['createdAt'] ?? null) && trim((string) $tx['createdAt']) !== '')
+                ? safeMbSubstr((string) $tx['createdAt'], 0, 64)
+                : isoNow(),
+        ];
+        if (is_string($tx['studentId'] ?? null) && isset($seenStudentIds[$tx['studentId']])) {
+            $cleanTx['studentId'] = (string) $tx['studentId'];
+        }
+        if (isValidMonthString($tx['dueMonth'] ?? null)) {
+            $cleanTx['dueMonth'] = (string) $tx['dueMonth'];
+        }
+        if (isset($tx['dueWeek']) && is_numeric($tx['dueWeek']) && (int) $tx['dueWeek'] >= 1 && (int) $tx['dueWeek'] <= 5) {
+            $cleanTx['dueWeek'] = (int) $tx['dueWeek'];
+        }
+        $cashList[] = $cleanTx;
+    }
+
+    if (!isset($rootData['monthlyDues']) || !is_array($rootData['monthlyDues'])) {
+        throw new RuntimeException('File backup tidak memiliki data tagihan bulanan (monthlyDues).');
+    }
+    $seenDueIds = [];
+    $duesList = [];
+    foreach ($rootData['monthlyDues'] as $d) {
+        if (!is_array($d)) {
+            throw new RuntimeException('Terdapat data tagihan yang tidak valid.');
+        }
+        $id = is_string($d['id'] ?? null) ? safeMbSubstr(trim((string) $d['id']), 0, 96) : '';
+        $sid = is_string($d['studentId'] ?? null) ? trim((string) $d['studentId']) : '';
+        $amount = $d['amount'] ?? null;
+        if ($id === '' || !isValidMonthString($d['month'] ?? null) || $sid === '' || !is_numeric($amount) || (float) $amount < 0) {
+            throw new RuntimeException('Terdapat data tagihan dengan bulan, siswa, atau nominal tidak valid.');
+        }
+        if (!isset($seenStudentIds[$sid]) || isset($seenDueIds[$id])) {
+            continue;
+        }
+        $seenDueIds[$id] = true;
+        $paidWeeks = [];
+        if (isset($d['paidWeeks']) && is_array($d['paidWeeks'])) {
+            foreach ($d['paidWeeks'] as $w) {
+                $wn = (int) $w;
+                if ($wn >= 1 && $wn <= 5) {
+                    $paidWeeks[] = $wn;
+                }
+            }
+        }
+        $cleanDue = [
+            'id' => $id,
+            'month' => (string) $d['month'],
+            'studentId' => $sid,
+            'amount' => (int) round((float) $amount),
+            'status' => (($d['status'] ?? '') === 'lunas') ? 'lunas' : 'belum_lunas',
+            'paidWeeks' => array_values(array_unique($paidWeeks)),
+            'reminderCount' => (isset($d['reminderCount']) && is_numeric($d['reminderCount']) && (int) $d['reminderCount'] >= 0)
+                ? (int) round((float) $d['reminderCount'])
+                : 0,
+        ];
+        if (is_string($d['paidAt'] ?? null) && $d['paidAt'] !== '') {
+            $cleanDue['paidAt'] = safeMbSubstr((string) $d['paidAt'], 0, 64);
+        }
+        if (is_string($d['lastRemindedAt'] ?? null) && $d['lastRemindedAt'] !== '') {
+            $cleanDue['lastRemindedAt'] = safeMbSubstr((string) $d['lastRemindedAt'], 0, 64);
+        }
+        if (is_string($d['note'] ?? null) && $d['note'] !== '') {
+            $cleanDue['note'] = safeMbSubstr((string) $d['note'], 0, 500);
+        }
+        $duesList[] = $cleanDue;
+    }
+
+    if (!isset($rootData['attendanceRecords']) || !is_array($rootData['attendanceRecords'])) {
+        throw new RuntimeException('File backup tidak memiliki data absensi (attendanceRecords).');
+    }
+    $seenAttIds = [];
+    $attList = [];
+    foreach ($rootData['attendanceRecords'] as $r) {
+        if (!is_array($r)) {
+            throw new RuntimeException('Terdapat catatan absensi yang tidak valid.');
+        }
+        $id = is_string($r['id'] ?? null) ? safeMbSubstr(trim((string) $r['id']), 0, 96) : '';
+        $sid = is_string($r['studentId'] ?? null) ? trim((string) $r['studentId']) : '';
+        $status = $r['status'] ?? '';
+        if (
+            $id === '' ||
+            !isValidDateString($r['date'] ?? null) ||
+            $sid === '' ||
+            !in_array($status, ['hadir', 'sakit', 'izin', 'alpha'], true)
+        ) {
+            throw new RuntimeException('Terdapat catatan absensi dengan tanggal atau status tidak valid.');
+        }
+        if (!isset($seenStudentIds[$sid]) || isset($seenAttIds[$id])) {
+            continue;
+        }
+        $seenAttIds[$id] = true;
+        $cleanAtt = [
+            'id' => $id,
+            'date' => (string) $r['date'],
+            'studentId' => $sid,
+            'status' => $status,
+            'recordedAt' => (is_string($r['recordedAt'] ?? null) && trim((string) $r['recordedAt']) !== '')
+                ? safeMbSubstr((string) $r['recordedAt'], 0, 64)
+                : isoNow(),
+        ];
+        if (is_string($r['reason'] ?? null) && $r['reason'] !== '') {
+            $cleanAtt['reason'] = safeMbSubstr((string) $r['reason'], 0, 280);
+        }
+        if (isSafeProofUrl($r['proofUrl'] ?? null)) {
+            $cleanAtt['proofUrl'] = (string) $r['proofUrl'];
+        }
+        if (is_string($r['proofFileName'] ?? null) && $r['proofFileName'] !== '') {
+            $cleanAtt['proofFileName'] = safeMbSubstr((string) $r['proofFileName'], 0, 120);
+        }
+        if (is_string($r['proofMimeType'] ?? null) && $r['proofMimeType'] !== '') {
+            $cleanAtt['proofMimeType'] = safeMbSubstr((string) $r['proofMimeType'], 0, 60);
+        }
+        $attList[] = $cleanAtt;
+    }
+
+    $detailBulan = (isset($rootData['detailBulan']) && is_array($rootData['detailBulan']))
+        ? $rootData['detailBulan']
+        : null;
+
+    $rawAuth = (isset($rootData['auth']) && is_array($rootData['auth'])) ? $rootData['auth'] : [];
+    $studentHashes = [];
+    if (isset($rawAuth['studentPasswordHashes']) && is_array($rawAuth['studentPasswordHashes'])) {
+        foreach ($rawAuth['studentPasswordHashes'] as $sid => $hash) {
+            if (isset($seenStudentIds[$sid]) && is_string($hash) && trim($hash) !== '') {
+                $studentHashes[$sid] = $hash;
+            }
+        }
+    }
+    $adminHash = (is_string($rawAuth['adminPasswordHash'] ?? null) && trim((string) $rawAuth['adminPasswordHash']) !== '')
+        ? (string) $rawAuth['adminPasswordHash']
+        : null;
+
+    $validUploads = [];
+    if (isset($raw['uploads']) && is_array($raw['uploads'])) {
+        foreach ($raw['uploads'] as $up) {
+            if (!is_array($up)) {
+                continue;
+            }
+            $fileName = is_string($up['fileName'] ?? null) ? trim((string) $up['fileName']) : '';
+            $dataBase64 = is_string($up['dataBase64'] ?? null) ? (string) $up['dataBase64'] : '';
+            if (preg_match('/^[a-f0-9-]+\.(jpg|jpeg|png|webp|gif|svg|ico|pdf)$/i', $fileName) !== 1 || $dataBase64 === '') {
+                continue;
+            }
+            $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+            $mime = EXTENSION_TO_MIME[$ext] ?? null;
+            if ($mime === null) {
+                continue;
+            }
+            $bytes = base64_decode($dataBase64, true);
+            if (!is_string($bytes) || strlen($bytes) === 0 || strlen($bytes) > 10 * 1024 * 1024) {
+                continue;
+            }
+            if (!verifyMagicBytes($bytes, $mime)) {
+                continue;
+            }
+            $validUploads[] = ['fileName' => $fileName, 'bytes' => $bytes];
+        }
+    }
+
+    return [
+        'settings' => $settings,
+        'students' => $studentsList,
+        'cashTransactions' => $cashList,
+        'monthlyDues' => $duesList,
+        'attendanceRecords' => $attList,
+        'detailBulan' => $detailBulan,
+        'auth' => [
+            'adminPasswordHash' => $adminHash,
+            'studentPasswordHashes' => $studentHashes,
+        ],
+        'uploads' => $validUploads,
+        'summary' => [
+            'students' => count($studentsList),
+            'cashTransactions' => count($cashList),
+            'monthlyDues' => count($duesList),
+            'attendanceRecords' => count($attList),
+            'uploads' => count($validUploads),
+        ],
+    ];
+}
+
+function repoWriteRestoredUploads(array $uploads): void
+{
+    if (count($uploads) === 0) {
+        return;
+    }
+    if (!is_dir(UPLOAD_DIR) && !@mkdir(UPLOAD_DIR, 0755, true)) {
+        return;
+    }
+    foreach ($uploads as $item) {
+        $fileName = (string) ($item['fileName'] ?? '');
+        $bytes = $item['bytes'] ?? '';
+        if (preg_match('/^[a-f0-9-]+\.(jpg|jpeg|png|webp|gif|svg|ico|pdf)$/i', $fileName) !== 1 || !is_string($bytes)) {
+            continue;
+        }
+        $target = UPLOAD_DIR . DIRECTORY_SEPARATOR . $fileName;
+        @file_put_contents($target, $bytes, LOCK_EX);
+    }
+}
+
+function repoRestoreFullDatabase(
+    ?PDO $pdo,
+    array $normalized,
+    bool $preserveCurrentAdminPassword = true,
+    bool $restoreUploads = true
+): void {
+    if ($restoreUploads && !empty($normalized['uploads'])) {
+        repoWriteRestoredUploads($normalized['uploads']);
+    }
+
+    $currentAuth = repoGetSettingsWithAuth($pdo);
+    $backupAdminHash = $normalized['auth']['adminPasswordHash'] ?? null;
+    $resolvedAdminHash = $preserveCurrentAdminPassword
+        ? ($currentAuth['adminPasswordHash'] ?? $backupAdminHash)
+        : ($backupAdminHash ?? $currentAuth['adminPasswordHash']);
+
+    $studentHashes = $normalized['auth']['studentPasswordHashes'] ?? [];
+    $studentsWithStatus = array_map(static function (array $s) use ($studentHashes): array {
+        $s['hasPassword'] = !empty($studentHashes[(string) $s['id']]);
+        return $s;
+    }, $normalized['students']);
+
+    if ($pdo instanceof PDO) {
+        try {
+            $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
+            $pdo->beginTransaction();
+
+            foreach (['attendance_records', 'monthly_dues', 'memasukan', 'pengeluaran', 'detail_bulan', 'students', 'class_settings'] as $tbl) {
+                $pdo->exec("DELETE FROM `{$tbl}`");
+            }
+
+            $s = $normalized['settings'];
+            $setStmt = $pdo->prepare(
+                'INSERT INTO class_settings (id, class_name, school_name, academic_year, homeroom_teacher, homeroom_avatar_url, treasurer_name, monthly_due_amount, due_day_of_month, reminder_template, admin_password_hash, school_logo_url, website_icon_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $setStmt->execute([
+                1,
+                $s['className'],
+                $s['schoolName'],
+                $s['academicYear'],
+                $s['homeroomTeacher'],
+                $s['homeroomAvatarUrl'] ?? null,
+                $s['treasurerName'],
+                (int) $s['monthlyDueAmount'],
+                (int) $s['dueDayOfMonth'],
+                $s['reminderTemplate'],
+                $resolvedAdminHash,
+                $s['schoolLogoUrl'] ?? null,
+                $s['websiteIconUrl'] ?? null,
+            ]);
+
+            $stStmt = $pdo->prepare(
+                'INSERT INTO students (id, absen_no, nis, name, gender, phone, parent_phone, role, avatar_url, password_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            foreach ($normalized['students'] as $st) {
+                $sid = (string) $st['id'];
+                $stStmt->execute([
+                    $sid,
+                    (int) $st['absenNo'],
+                    $st['nis'],
+                    $st['name'],
+                    $st['gender'],
+                    $st['phone'] ?? '',
+                    $st['parentPhone'] ?? '',
+                    $st['role'] ?? null,
+                    $st['avatarUrl'] ?? null,
+                    $studentHashes[$sid] ?? null,
+                ]);
+            }
+
+            $masukStmt = $pdo->prepare(
+                'INSERT INTO memasukan (id, date, type, category, description, amount, student_id, due_month, due_week, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $keluarStmt = $pdo->prepare(
+                'INSERT INTO pengeluaran (id, date, type, category, description, amount, student_id, due_month, due_week, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            foreach ($normalized['cashTransactions'] as $tx) {
+                $params = [
+                    $tx['id'],
+                    $tx['date'],
+                    $tx['type'],
+                    $tx['category'],
+                    $tx['description'],
+                    (int) $tx['amount'],
+                    $tx['studentId'] ?? null,
+                    $tx['dueMonth'] ?? null,
+                    isset($tx['dueWeek']) ? (int) $tx['dueWeek'] : null,
+                    $tx['recordedBy'],
+                    $tx['createdAt'],
+                ];
+                if ($tx['type'] === 'masuk') {
+                    $masukStmt->execute($params);
+                } else {
+                    $keluarStmt->execute($params);
+                }
+            }
+
+            $dueStmt = $pdo->prepare(
+                'INSERT INTO monthly_dues (id, month, student_id, amount, status, paid_weeks, paid_at, last_reminded_at, reminder_count, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            foreach ($normalized['monthlyDues'] as $d) {
+                $dueStmt->execute([
+                    $d['id'],
+                    $d['month'],
+                    $d['studentId'],
+                    (int) $d['amount'],
+                    $d['status'],
+                    json_encode($d['paidWeeks'] ?? []),
+                    $d['paidAt'] ?? null,
+                    $d['lastRemindedAt'] ?? null,
+                    (int) ($d['reminderCount'] ?? 0),
+                    $d['note'] ?? null,
+                ]);
+            }
+
+            $attStmt = $pdo->prepare(
+                'INSERT INTO attendance_records (id, date, student_id, status, reason, proof_url, proof_file_name, proof_mime_type, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            foreach ($normalized['attendanceRecords'] as $r) {
+                $attStmt->execute([
+                    $r['id'],
+                    $r['date'],
+                    $r['studentId'],
+                    $r['status'],
+                    $r['reason'] ?? null,
+                    $r['proofUrl'] ?? null,
+                    $r['proofFileName'] ?? null,
+                    $r['proofMimeType'] ?? null,
+                    $r['recordedAt'],
+                ]);
+            }
+
+            if (isset($normalized['detailBulan']) && is_array($normalized['detailBulan'])) {
+                $detStmt = $pdo->prepare('INSERT INTO detail_bulan (month, details_json, updated_at) VALUES (?, ?, ?)');
+                $nowIso = isoNow();
+                foreach ($normalized['detailBulan'] as $mKey => $detObj) {
+                    if ((string) $mKey === '') {
+                        continue;
+                    }
+                    $detStmt->execute([
+                        (string) $mKey,
+                        json_encode($detObj ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                        $nowIso,
+                    ]);
+                }
+            }
+
+            $pdo->commit();
+            $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+            return;
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            try {
+                $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+            } catch (Throwable $ignored) {
+            }
+            throw $e;
+        }
+    }
+
+    $nextDb = [
+        'settings' => $normalized['settings'],
+        'students' => $studentsWithStatus,
+        'cashTransactions' => $normalized['cashTransactions'],
+        'monthlyDues' => $normalized['monthlyDues'],
+        'attendanceRecords' => $normalized['attendanceRecords'],
+        'auth' => [
+            'adminPasswordHash' => $resolvedAdminHash,
+            'studentPasswordHashes' => $studentHashes,
+        ],
+    ];
+    saveLocalJsonDb($nextDb, ['pengaturan', 'admin', 'siswa', 'memasukan', 'pengeluaran', 'tagihan', 'absensi']);
+    if (isset($normalized['detailBulan']) && is_array($normalized['detailBulan'])) {
+        $paths = getSplitJsonDbPaths();
+        writeJsonFileAtomic($paths['detail_bulan'], $normalized['detailBulan'], 'detail_bulan.json');
+    }
 }
 
 // =========================================================================
@@ -3351,6 +4507,13 @@ function executeApiRoute(?PDO $pdo, string $method, string $route): void
         jsonResponse(200, ['deleted' => $id]);
     }
 
+    // Delete ALL cash transactions (Admin only)
+    if ($method === 'DELETE' && $route === '/cash-transactions') {
+        requireAdmin($pdo);
+        $res = repoDeleteAllCashTransactions($pdo);
+        jsonResponse(200, array_merge(['deletedAll' => true], $res));
+    }
+
     // Ensure month dues exist
     if ($method === 'POST' && $route === '/monthly-dues/ensure-month') {
         requireAuth($pdo);
@@ -3778,6 +4941,128 @@ function executeApiRoute(?PDO $pdo, string $method, string $route): void
             jsonResponse(404, ['error' => 'Siswa tidak ditemukan.']);
         }
         jsonResponse(200, ['deleted' => $id]);
+    }
+
+    // =========================================================================
+    // BACKUP & RESTORE ENDPOINTS (ADMIN ONLY)
+    // =========================================================================
+
+    if ($method === 'GET' && $route === '/backup') {
+        requireAdmin($pdo);
+        $payload = repoBuildBackupPayload($pdo);
+        $slug = repoFormatSlug((string) $payload['data']['settings']['className']);
+        $dateStr = date('Y-m-d');
+        header('Content-Disposition: attachment; filename="ruangkelas-backup-' . $slug . '-' . $dateStr . '.json"');
+        jsonResponse(200, $payload);
+    }
+
+    if ($method === 'GET' && $route === '/backup/sql') {
+        requireAdmin($pdo);
+        $snapshot = repoExportFullSnapshot($pdo);
+        $sql = repoGenerateLiveMysqlSqlDump($pdo);
+        $slug = repoFormatSlug((string) $snapshot['settings']['className']);
+        $dateStr = date('Y-m-d');
+        jsonResponse(200, [
+            'fileName' => "ruangkelas-backup-{$slug}-{$dateStr}.sql",
+            'sql' => $sql,
+            'summary' => [
+                'students' => count($snapshot['students']),
+                'cashTransactions' => count($snapshot['cashTransactions']),
+                'monthlyDues' => count($snapshot['monthlyDues']),
+                'attendanceRecords' => count($snapshot['attendanceRecords']),
+                'uploads' => 0,
+            ],
+        ]);
+    }
+
+    if ($method === 'GET' && $route === '/backups') {
+        requireAdmin($pdo);
+        jsonResponse(200, ['snapshots' => repoListServerSnapshots()]);
+    }
+
+    if ($method === 'POST' && $route === '/backups') {
+        requireAdmin($pdo);
+        $created = repoSaveServerSnapshot($pdo, 'manual');
+        jsonResponse(201, ['snapshot' => $created['meta']]);
+    }
+
+    if ($method === 'GET' && preg_match('#^/backups/([^/]+)$#', $route, $m) === 1) {
+        requireAdmin($pdo);
+        $id = urldecode($m[1]);
+        $payload = repoReadServerSnapshotById($id);
+        if ($payload === null) {
+            jsonResponse(404, ['error' => 'Cadangan snapshot tidak ditemukan.']);
+        }
+        jsonResponse(200, $payload);
+    }
+
+    if ($method === 'DELETE' && preg_match('#^/backups/([^/]+)$#', $route, $m) === 1) {
+        requireAdmin($pdo);
+        $id = urldecode($m[1]);
+        if (!repoDeleteServerSnapshot($id)) {
+            jsonResponse(404, ['error' => 'Cadangan snapshot tidak ditemukan.']);
+        }
+        jsonResponse(200, ['deleted' => $id]);
+    }
+
+    if ($method === 'POST' && preg_match('#^/backups/([^/]+)/restore$#', $route, $m) === 1) {
+        requireAdmin($pdo);
+        $id = urldecode($m[1]);
+        $payload = repoReadServerSnapshotById($id);
+        if ($payload === null) {
+            jsonResponse(404, ['error' => 'Cadangan snapshot tidak ditemukan.']);
+        }
+        try {
+            $normalized = repoValidateAndNormalizeBackup($payload);
+        } catch (RuntimeException $err) {
+            jsonResponse(400, ['error' => $err->getMessage()]);
+        }
+
+        $body = getRequestJsonBody();
+        $preserveAdmin = ($body['preserveCurrentAdminPassword'] ?? true) !== false;
+        $restoreUploads = ($body['restoreUploads'] ?? true) !== false;
+
+        $preRestoreBackupId = null;
+        try {
+            $autoSnap = repoSaveServerSnapshot($pdo, 'auto-pre-restore');
+            $preRestoreBackupId = $autoSnap['meta']['id'];
+        } catch (Throwable $ignored) {
+        }
+
+        repoRestoreFullDatabase($pdo, $normalized, $preserveAdmin, $restoreUploads);
+        jsonResponse(200, [
+            'restored' => true,
+            'preRestoreBackupId' => $preRestoreBackupId,
+            'summary' => $normalized['summary'],
+        ]);
+    }
+
+    if ($method === 'POST' && $route === '/restore') {
+        requireAdmin($pdo);
+        $body = getRequestJsonBody();
+        $candidate = array_key_exists('backup', $body) ? $body['backup'] : $body;
+        try {
+            $normalized = repoValidateAndNormalizeBackup($candidate);
+        } catch (RuntimeException $err) {
+            jsonResponse(400, ['error' => $err->getMessage()]);
+        }
+
+        $preserveAdmin = ($body['preserveCurrentAdminPassword'] ?? true) !== false;
+        $restoreUploads = ($body['restoreUploads'] ?? true) !== false;
+
+        $preRestoreBackupId = null;
+        try {
+            $autoSnap = repoSaveServerSnapshot($pdo, 'auto-pre-restore');
+            $preRestoreBackupId = $autoSnap['meta']['id'];
+        } catch (Throwable $ignored) {
+        }
+
+        repoRestoreFullDatabase($pdo, $normalized, $preserveAdmin, $restoreUploads);
+        jsonResponse(200, [
+            'restored' => true,
+            'preRestoreBackupId' => $preRestoreBackupId,
+            'summary' => $normalized['summary'],
+        ]);
     }
 
     jsonResponse(404, ['error' => 'Endpoint API tidak ditemukan.']);

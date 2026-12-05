@@ -735,7 +735,7 @@ export function AbsenceReportView({
   return (
     <div className="space-y-6">
       {/* Header + Sub-Menu Tabs */}
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+      <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
         <div className="flex items-start gap-3.5">
           <span
             className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white ${
@@ -754,8 +754,8 @@ export function AbsenceReportView({
               <CalendarRange className="h-5 w-5" />
             )}
           </span>
-          <div>
-            <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
+          <div className="min-w-0">
+            <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
               {activeSubMenu === 'laporan'
                 ? 'Laporan Siswa Tidak Masuk & Bukti Surat'
                 : activeSubMenu === 'rekap_bulanan'
@@ -791,53 +791,55 @@ export function AbsenceReportView({
         </div>
 
         {/* Sub-menu Switcher */}
-        <div
-          className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shrink-0 self-start xl:self-auto"
-          role="tablist"
-          aria-label="Sub menu absensi"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeSubMenu === 'laporan'}
-            onClick={() => setActiveSubMenu('laporan')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
-              activeSubMenu === 'laporan'
-                ? 'bg-rose-600 text-white'
-                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-            }`}
+        <div className="border-t border-slate-100 pt-4">
+          <div
+            className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-50/70 p-1"
+            role="tablist"
+            aria-label="Sub menu absensi"
           >
-            <ClipboardList className="h-3.5 w-3.5" />
-            Laporan Absensi
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeSubMenu === 'rekap_bulanan'}
-            onClick={() => setActiveSubMenu('rekap_bulanan')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
-              activeSubMenu === 'rekap_bulanan'
-                ? 'bg-sky-600 text-white'
-                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-            }`}
-          >
-            <CalendarDays className="h-3.5 w-3.5" />
-            Rekap Bulanan
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeSubMenu === 'rekap_tahunan'}
-            onClick={() => setActiveSubMenu('rekap_tahunan')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
-              activeSubMenu === 'rekap_tahunan'
-                ? 'bg-violet-600 text-white'
-                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-            }`}
-          >
-            <CalendarRange className="h-3.5 w-3.5" />
-            Rekap Tahunan
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSubMenu === 'laporan'}
+              onClick={() => setActiveSubMenu('laporan')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                activeSubMenu === 'laporan'
+                  ? 'bg-rose-600 text-white'
+                  : 'text-slate-600 hover:bg-white hover:text-slate-900'
+              }`}
+            >
+              <ClipboardList className="h-3.5 w-3.5" />
+              Laporan Absensi
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSubMenu === 'rekap_bulanan'}
+              onClick={() => setActiveSubMenu('rekap_bulanan')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                activeSubMenu === 'rekap_bulanan'
+                  ? 'bg-sky-600 text-white'
+                  : 'text-slate-600 hover:bg-white hover:text-slate-900'
+              }`}
+            >
+              <CalendarDays className="h-3.5 w-3.5" />
+              Rekap Bulanan
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSubMenu === 'rekap_tahunan'}
+              onClick={() => setActiveSubMenu('rekap_tahunan')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                activeSubMenu === 'rekap_tahunan'
+                  ? 'bg-violet-600 text-white'
+                  : 'text-slate-600 hover:bg-white hover:text-slate-900'
+              }`}
+            >
+              <CalendarRange className="h-3.5 w-3.5" />
+              Rekap Tahunan
+            </button>
+          </div>
         </div>
       </div>
 

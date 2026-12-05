@@ -1,6 +1,6 @@
 -- ============================================================
 -- RuangKelas — Complete MySQL Dump (Source: local-json (data/))
--- Generated: 2026-12-05T11:54:12.297Z
+-- Generated: 2026-12-05T12:27:21.499Z
 -- ============================================================
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
@@ -1238,6 +1238,18 @@ INSERT INTO `attendance_records` (`id`, `date`, `student_id`, `status`, `reason`
 INSERT INTO `hapus_pemasukan` (`id`, `payload_json`, `deleted_at`) VALUES
   ('kas-bc9222e3', '{"id":"kas-bc9222e3","date":"2026-12-01","type":"masuk","category":"Lainnya","description":"Uji koneksi hosting-localhost","amount":5000,"recordedBy":"Nadia Putri Azzahra","createdAt":"2026-12-01T15:45:40.558Z","deletedAt":"2026-12-01T15:45:40.571Z"}', '2026-12-01T15:45:40.571Z'),
   ('kas-9d8c28e6', '{"id":"kas-9d8c28e6","date":"2026-12-01","type":"masuk","category":"Lainnya","description":"Uji koneksi hosting-localhost","amount":5000,"recordedBy":"Nadia Putri Azzahra","createdAt":"2026-12-01T15:45:41.846Z","deletedAt":"2026-12-01T15:45:41.856Z"}', '2026-12-01T15:45:41.856Z');
+
+INSERT INTO `hapus_pengeluaran` (`id`, `payload_json`, `deleted_at`) VALUES
+  ('kas-h2', '{"id":"kas-h2","date":"2026-06-19","type":"keluar","category":"Kegiatan Kelas","description":"Konsumsi rapat pembagian rapor & syukuran kenaikan kelas","amount":215000,"recordedBy":"Nadia Putri Azzahra","createdAt":"2026-06-19T11:30:00+07:00","deletedAt":"2026-12-05T12:18:04.160Z"}', '2026-12-05T12:18:04.160Z'),
+  ('kas-h4', '{"id":"kas-h4","date":"2026-07-24","type":"keluar","category":"Perlengkapan Kelas","description":"Pembelian taplak meja guru, vas bunga, dan struktur organisasi kelas","amount":165000,"recordedBy":"Citra Dewi Lestari","createdAt":"2026-07-24T14:10:00+07:00","deletedAt":"2026-12-05T12:18:04.160Z"}', '2026-12-05T12:18:04.160Z'),
+  ('kas-h6', '{"id":"kas-h6","date":"2026-08-15","type":"keluar","category":"Kegiatan Kelas","description":"Perlengkapan lomba HUT RI ke-81 antar kelas","amount":270000,"recordedBy":"Aditya Pratama Wijaya","createdAt":"2026-08-15T15:20:00+07:00","deletedAt":"2026-12-05T12:18:04.160Z"}', '2026-12-05T12:18:04.160Z'),
+  ('kas-02', '{"id":"kas-02","date":"2026-09-12","type":"keluar","category":"Perlengkapan Kelas","description":"Pembelian spidol whiteboard 1 pack & penghapus papan","amount":68000,"recordedBy":"Nadia Putri Azzahra","createdAt":"2026-09-12T10:20:00+07:00","deletedAt":"2026-12-05T12:18:04.160Z"}', '2026-12-05T12:18:04.160Z'),
+  ('kas-03', '{"id":"kas-03","date":"2026-09-21","type":"keluar","category":"Kebersihan","description":"Beli sapu lantai, cairan pembersih kaca, dan tisu meja guru","amount":85000,"recordedBy":"Nadia Putri Azzahra","createdAt":"2026-09-21T14:00:00+07:00","deletedAt":"2026-12-05T12:18:04.160Z"}', '2026-12-05T12:18:04.160Z'),
+  ('kas-06', '{"id":"kas-06","date":"2026-10-18","type":"keluar","category":"Fotokopi & Modul","description":"Fotokopi lembar latihan soal UTS Fisika & Kimia (24 rangkap)","amount":96000,"recordedBy":"Citra Dewi Lestari","createdAt":"2026-10-18T09:40:00+07:00","deletedAt":"2026-12-05T12:18:04.160Z"}', '2026-12-05T12:18:04.160Z'),
+  ('kas-07', '{"id":"kas-07","date":"2026-10-27","type":"keluar","category":"Kegiatan Kelas","description":"Dekorasi mading kelas & perlengkapan lomba Bulan Bahasa","amount":145000,"recordedBy":"Aditya Pratama Wijaya","createdAt":"2026-10-27T15:30:00+07:00","deletedAt":"2026-12-05T12:18:04.160Z"}', '2026-12-05T12:18:04.160Z'),
+  ('kas-10', '{"id":"kas-10","date":"2026-11-14","type":"keluar","category":"Perlengkapan Kelas","description":"Isi ulang galon air minum kelas & gelas kertas","amount":38000,"recordedBy":"Nadia Putri Azzahra","createdAt":"2026-11-14T08:15:00+07:00","deletedAt":"2026-12-05T12:18:04.160Z"}', '2026-12-05T12:18:04.160Z'),
+  ('kas-12', '{"id":"kas-12","date":"2026-11-23","type":"keluar","category":"Fotokopi & Modul","description":"Cetak kisi-kisi PAS Matematika Peminatan","amount":64000,"recordedBy":"Citra Dewi Lestari","createdAt":"2026-11-23T10:10:00+07:00","deletedAt":"2026-12-05T12:18:04.160Z"}', '2026-12-05T12:18:04.160Z'),
+  ('kas-14', '{"id":"kas-14","date":"2026-11-27","type":"keluar","category":"Kegiatan Kelas","description":"Bingkisan jenguk siswa sakit (Dimas Arya)","amount":75000,"recordedBy":"Nadia Putri Azzahra","createdAt":"2026-11-27T15:05:00+07:00","deletedAt":"2026-12-05T12:18:04.160Z"}', '2026-12-05T12:18:04.160Z');
 
 INSERT INTO `auth_sessions` (`id`, `action`, `user_json`, `logged_at`) VALUES
   (1, 'login', '{"role":"admin","displayName":"Dra. Ratna Kusumawati, M.Pd."}', '2026-12-01T15:37:42.811Z'),

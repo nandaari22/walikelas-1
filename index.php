@@ -361,6 +361,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 rkSetFlash('success', 'Transaksi kas berhasil dihapus dan diarsipkan.');
                 rkRedirect($redirectQuery !== '' ? $redirectQuery : 'section=cash');
+            } elseif ($postAction === 'delete_all_cash') {
+                if (!$isAdminPost) {
+                    throw new RuntimeException('Hanya Admin / Wali Kelas yang dapat menghapus seluruh data kas.');
+                }
+                $delRes = repoDeleteAllCashTransactions($pdo);
+                rkSetFlash(
+                    'success',
+                    'Berhasil menghapus ' . (int) $delRes['deletedCount'] . ' data kas (' .
+                    (int) $delRes['deletedMasukCount'] . ' pemasukan & ' .
+                    (int) $delRes['deletedKeluarCount'] . ' pengeluaran) dan mengarsipkannya ke riwayat hapus.'
+                );
+                rkRedirect('section=cash');
             } elseif ($postAction === 'update_dues_settings') {
                 if (!$isAdminPost) {
                     throw new RuntimeException('Hanya Admin / Wali Kelas yang dapat mengubah pengaturan tagihan.');
@@ -740,6 +752,84 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 repoSetStudentPasswordHash($pdo, $studentId, hashPasswordForStorage($newPassword, $pdo));
                 rkSetFlash('success', 'Akun siswa ' . $student['name'] . ' berhasil diaktifkan dan siap digunakan untuk login.');
                 rkRedirect($redirectQuery !== '' ? $redirectQuery : 'section=students');
+            } elseif ($postAction === 'create_backup_snapshot') {
+                if (!$isAdminPost) {
+                    throw new RuntimeException('Hanya Admin / Wali Kelas yang dapat membuat snapshot cadangan.');
+                }
+                repoSaveServerSnapshot($pdo, 'manual');
+                rkSetFlash('success', 'Snapshot cadangan data berhasil disimpan di server.');
+                rkRedirect('section=backup');
+            } elseif ($postAction === 'restore_backup_file') {
+                if (!$isAdminPost) {
+                    throw new RuntimeException('Hanya Admin / Wali Kelas yang dapat memulihkan data backup.');
+                }
+                if (($_POST['confirm_restore'] ?? '') !== '1') {
+                    throw new RuntimeException('Centang konfirmasi pemulihan data terlebih dahulu.');
+                }
+                $uploaded = $_FILES['backup_file'] ?? null;
+                if (!$uploaded || (int) ($uploaded['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+                    throw new RuntimeException('File backup (.json) tidak valid atau gagal diunggah.');
+                }
+                $fileSize = (int) ($uploaded['size'] ?? 0);
+                if ($fileSize <= 0 || $fileSize > 20 * 1024 * 1024) {
+                    throw new RuntimeException('Ukuran file backup maksimal 20 MB.');
+                }
+                $rawText = @file_get_contents((string) $uploaded['tmp_name']);
+                $decoded = is_string($rawText) ? json_decode($rawText, true) : null;
+                if (!is_array($decoded)) {
+                    throw new RuntimeException('File backup bukan JSON yang valid.');
+                }
+                $normalized = repoValidateAndNormalizeBackup($decoded);
+                $preserveAdmin = ($_POST['preserve_admin_password'] ?? '') === '1';
+                $restoreUploads = ($_POST['restore_uploads'] ?? '') === '1';
+
+                try {
+                    repoSaveServerSnapshot($pdo, 'auto-pre-restore');
+                } catch (Throwable $ignored) {
+                }
+
+                repoRestoreFullDatabase($pdo, $normalized, $preserveAdmin, $restoreUploads);
+                $sum = $normalized['summary'];
+                rkSetFlash(
+                    'success',
+                    "Data aplikasi berhasil dipulihkan ({$sum['students']} siswa, {$sum['cashTransactions']} kas, {$sum['monthlyDues']} tagihan, {$sum['attendanceRecords']} absensi)."
+                );
+                rkRedirect('section=backup');
+            } elseif ($postAction === 'restore_backup_snapshot') {
+                if (!$isAdminPost) {
+                    throw new RuntimeException('Hanya Admin / Wali Kelas yang dapat memulihkan snapshot.');
+                }
+                $snapId = trim((string) ($_POST['snapshot_id'] ?? ''));
+                $payload = repoReadServerSnapshotById($snapId);
+                if ($payload === null) {
+                    throw new RuntimeException('Cadangan snapshot tidak ditemukan.');
+                }
+                $normalized = repoValidateAndNormalizeBackup($payload);
+                $preserveAdmin = ($_POST['preserve_admin_password'] ?? '') === '1';
+                $restoreUploads = ($_POST['restore_uploads'] ?? '') === '1';
+
+                try {
+                    repoSaveServerSnapshot($pdo, 'auto-pre-restore');
+                } catch (Throwable $ignored) {
+                }
+
+                repoRestoreFullDatabase($pdo, $normalized, $preserveAdmin, $restoreUploads);
+                $sum = $normalized['summary'];
+                rkSetFlash(
+                    'success',
+                    "Data berhasil dipulihkan ke snapshot server ({$sum['students']} siswa, {$sum['cashTransactions']} kas, {$sum['monthlyDues']} tagihan, {$sum['attendanceRecords']} absensi)."
+                );
+                rkRedirect('section=backup');
+            } elseif ($postAction === 'delete_backup_snapshot') {
+                if (!$isAdminPost) {
+                    throw new RuntimeException('Hanya Admin / Wali Kelas yang dapat menghapus snapshot cadangan.');
+                }
+                $snapId = trim((string) ($_POST['snapshot_id'] ?? ''));
+                if (!repoDeleteServerSnapshot($snapId)) {
+                    throw new RuntimeException('Cadangan snapshot tidak ditemukan.');
+                }
+                rkSetFlash('success', 'Snapshot cadangan berhasil dihapus dari server.');
+                rkRedirect('section=backup');
             }
         }
     } catch (Throwable $e) {
@@ -854,6 +944,65 @@ if ($pageParam === 'report') {
     exit;
 }
 
+// Unduh File Backup JSON Lengkap (Admin Only)
+if ($pageParam === 'download-backup-json') {
+    if (!$isAdmin) {
+        http_response_code(403);
+        echo 'Akses ditolak.';
+        exit;
+    }
+    $payload = repoBuildBackupPayload($pdo);
+    $slug = repoFormatSlug((string) $payload['data']['settings']['className']);
+    $dateStr = date('Y-m-d');
+    header('Content-Type: application/json; charset=utf-8');
+    header('Content-Disposition: attachment; filename="ruangkelas-backup-' . $slug . '-' . $dateStr . '.json"');
+    $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+    if (defined('JSON_INVALID_UTF8_SUBSTITUTE')) {
+        $flags |= JSON_INVALID_UTF8_SUBSTITUTE;
+    }
+    echo json_encode($payload, $flags);
+    exit;
+}
+
+// Unduh File Backup Database SQL (Admin Only)
+if ($pageParam === 'download-backup-sql') {
+    if (!$isAdmin) {
+        http_response_code(403);
+        echo 'Akses ditolak.';
+        exit;
+    }
+    $sql = repoGenerateLiveMysqlSqlDump($pdo);
+    $slug = repoFormatSlug((string) $settings['className']);
+    $dateStr = date('Y-m-d');
+    header('Content-Type: application/sql; charset=utf-8');
+    header('Content-Disposition: attachment; filename="ruangkelas-backup-' . $slug . '-' . $dateStr . '.sql"');
+    echo $sql;
+    exit;
+}
+
+// Unduh Snapshot Cadangan dari Server (Admin Only)
+if ($pageParam === 'download-backup-snapshot') {
+    if (!$isAdmin) {
+        http_response_code(403);
+        echo 'Akses ditolak.';
+        exit;
+    }
+    $snapId = trim((string) ($_GET['id'] ?? ''));
+    $payload = repoReadServerSnapshotById($snapId);
+    if ($payload === null) {
+        rkSetFlash('error', 'Snapshot cadangan tidak ditemukan.');
+        rkRedirect('section=backup');
+    }
+    header('Content-Type: application/json; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . preg_replace('/[^a-zA-Z0-9._-]/', '-', $snapId) . '.json"');
+    $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+    if (defined('JSON_INVALID_UTF8_SUBSTITUTE')) {
+        $flags |= JSON_INVALID_UTF8_SUBSTITUTE;
+    }
+    echo json_encode($payload, $flags);
+    exit;
+}
+
 // Partial AJAX Modal: Detail Siswa
 $ajaxStudentId = (string) ($_GET['ajax_student_detail'] ?? '');
 if ($ajaxStudentId !== '') {
@@ -908,6 +1057,15 @@ $navItems = [
         'iconColor' => '#c4b5fd',
     ],
 ];
+if ($isAdmin) {
+    $navItems['backup'] = [
+        'label' => 'Backup & Restore',
+        'breadcrumb' => 'Backup & Pemulihan Data Aplikasi',
+        'icon' => '&#8635;',
+        'iconBg' => 'rgba(99,102,241,0.2)',
+        'iconColor' => '#a5b4fc',
+    ];
+}
 if (!isset($navItems[$section])) {
     $section = 'dashboard';
 }
@@ -1065,6 +1223,9 @@ $activeNav = $navItems[$section];
               break;
           case 'students':
               require __DIR__ . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'views' . DIRECTORY_SEPARATOR . 'students.php';
+              break;
+          case 'backup':
+              require __DIR__ . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'views' . DIRECTORY_SEPARATOR . 'backup.php';
               break;
           default:
               require __DIR__ . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'views' . DIRECTORY_SEPARATOR . 'dashboard.php';

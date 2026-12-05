@@ -149,6 +149,15 @@ function extractCashList(
 }
 
 function appendJsonArchive(filePath: string, listKey: string, entry: Record<string, unknown>): void {
+  appendJsonArchiveBatch(filePath, listKey, [entry]);
+}
+
+function appendJsonArchiveBatch(
+  filePath: string,
+  listKey: string,
+  entries: Record<string, unknown>[]
+): void {
+  if (entries.length === 0) return;
   try {
     const existing = readJsonFileSafe<Record<string, unknown> | unknown[]>(filePath);
     const list = Array.isArray(existing)
@@ -156,7 +165,7 @@ function appendJsonArchive(filePath: string, listKey: string, entry: Record<stri
       : existing && Array.isArray(existing[listKey])
       ? (existing[listKey] as unknown[])
       : [];
-    list.push(entry);
+    list.push(...entries);
     writeJsonAtomic(filePath, { [listKey]: list });
   } catch (err) {
     console.warn(`Failed to append archive to ${filePath}:`, err);
@@ -2353,6 +2362,151 @@ export async function deleteCashTransactionById(id: string): Promise<boolean> {
   } catch (error) {
     markPostgresUnavailable(error);
     if (!isPostgresActive()) return deleteLocal();
+    throw error;
+  }
+}
+
+export async function deleteAllCashTransactionsInDb(): Promise<{
+  deletedCount: number;
+  deletedMasukCount: number;
+  deletedKeluarCount: number;
+}> {
+  await ensureDatabaseSeeded();
+  const now = new Date().toISOString();
+
+  const deleteAllLocal = () => {
+    const local = readLocalDb();
+    const masukItems = local.cashTransactions.filter((t) => t.type === 'masuk');
+    const keluarItems = local.cashTransactions.filter((t) => t.type === 'keluar');
+    if (masukItems.length > 0) {
+      appendJsonArchiveBatch(
+        HAPUS_PEMASUKAN_JSON_PATH,
+        'deletedTransactions',
+        masukItems.map((tx) => ({ ...tx, deletedAt: now }))
+      );
+    }
+    if (keluarItems.length > 0) {
+      appendJsonArchiveBatch(
+        HAPUS_PENGELUARAN_JSON_PATH,
+        'deletedTransactions',
+        keluarItems.map((tx) => ({ ...tx, deletedAt: now }))
+      );
+    }
+    local.cashTransactions = [];
+    writeLocalDb(local, ['memasukan', 'pengeluaran']);
+    return {
+      deletedCount: masukItems.length + keluarItems.length,
+      deletedMasukCount: masukItems.length,
+      deletedKeluarCount: keluarItems.length,
+    };
+  };
+
+  if (isMysqlActive()) {
+    try {
+      const pool = getMysqlPool(true);
+      const [masukRows] = await withMysqlRetry(() =>
+        pool.query<RowDataPacket[]>('SELECT * FROM memasukan')
+      );
+      const [keluarRows] = await withMysqlRetry(() =>
+        pool.query<RowDataPacket[]>('SELECT * FROM pengeluaran')
+      );
+
+      const mappedMasuk = masukRows.map(mapMysqlCashRow);
+      for (const batch of chunkArray(mappedMasuk, 150)) {
+        const placeholders = batch.map(() => '(?, ?, ?)').join(', ');
+        const values = batch.flatMap((tx) => [
+          tx.id,
+          JSON.stringify({ ...tx, deletedAt: now }),
+          now,
+        ]);
+        await withMysqlRetry(() =>
+          pool.query(
+            `INSERT INTO hapus_pemasukan (id, payload_json, deleted_at) VALUES ${placeholders} ON DUPLICATE KEY UPDATE payload_json = VALUES(payload_json), deleted_at = VALUES(deleted_at)`,
+            values
+          )
+        );
+      }
+
+      const mappedKeluar = keluarRows.map(mapMysqlCashRow);
+      for (const batch of chunkArray(mappedKeluar, 150)) {
+        const placeholders = batch.map(() => '(?, ?, ?)').join(', ');
+        const values = batch.flatMap((tx) => [
+          tx.id,
+          JSON.stringify({ ...tx, deletedAt: now }),
+          now,
+        ]);
+        await withMysqlRetry(() =>
+          pool.query(
+            `INSERT INTO hapus_pengeluaran (id, payload_json, deleted_at) VALUES ${placeholders} ON DUPLICATE KEY UPDATE payload_json = VALUES(payload_json), deleted_at = VALUES(deleted_at)`,
+            values
+          )
+        );
+      }
+
+      await withMysqlRetry(() => pool.query('DELETE FROM memasukan'));
+      await withMysqlRetry(() => pool.query('DELETE FROM pengeluaran'));
+
+      return {
+        deletedCount: mappedMasuk.length + mappedKeluar.length,
+        deletedMasukCount: mappedMasuk.length,
+        deletedKeluarCount: mappedKeluar.length,
+      };
+    } catch (error) {
+      markMysqlUnavailable(error);
+      if (!isMysqlActive()) return deleteAllLocal();
+      throw error;
+    }
+  }
+
+  if (!isPostgresActive()) {
+    return deleteAllLocal();
+  }
+
+  try {
+    const deletedMasuk = await withPgRetry(() => db.delete(memasukan).returning());
+    if (deletedMasuk.length > 0) {
+      for (const batch of chunkArray(deletedMasuk, 150)) {
+        await withPgRetry(() =>
+          db
+            .insert(hapusPemasukan)
+            .values(
+              batch.map((row) => ({
+                id: row.id,
+                payloadJson: JSON.stringify({ ...mapCashRow(row), deletedAt: now }),
+                deletedAt: now,
+              }))
+            )
+            .onConflictDoNothing()
+        );
+      }
+    }
+
+    const deletedKeluar = await withPgRetry(() => db.delete(pengeluaran).returning());
+    if (deletedKeluar.length > 0) {
+      for (const batch of chunkArray(deletedKeluar, 150)) {
+        await withPgRetry(() =>
+          db
+            .insert(hapusPengeluaran)
+            .values(
+              batch.map((row) => ({
+                id: row.id,
+                payloadJson: JSON.stringify({ ...mapCashRow(row), deletedAt: now }),
+                deletedAt: now,
+              }))
+            )
+            .onConflictDoNothing()
+        );
+      }
+    }
+
+    return {
+      deletedCount: deletedMasuk.length + deletedKeluar.length,
+      deletedMasukCount: deletedMasuk.length,
+      deletedKeluarCount: deletedKeluar.length,
+    };
+  } catch (error) {
+    markPostgresUnavailable(error);
+    if (!isPostgresActive()) return deleteAllLocal();
     throw error;
   }
 }

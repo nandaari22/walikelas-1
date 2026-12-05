@@ -234,13 +234,13 @@ export function MonthlyDuesView({
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
         <div className="flex items-start gap-3.5">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-600 text-white">
             <Bell className="h-5 w-5" />
           </span>
-          <div>
-            <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
+          <div className="min-w-0">
+            <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
               Daftar Tagihan Kas Seluruh Siswa
             </h1>
             <p className="mt-1 text-sm text-slate-600 tabular-nums">
@@ -255,43 +255,47 @@ export function MonthlyDuesView({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <input
-            type="month"
-            value={selectedMonth}
-            onChange={(e) => {
-              manualMonthRef.current = true;
-              setSelectedMonth(e.target.value);
-            }}
-            aria-label="Pilih bulan tagihan"
-            className="rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-amber-500 focus:outline-none tabular-nums"
-          />
-          {isAdmin && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="month"
+              value={selectedMonth}
+              onChange={(e) => {
+                manualMonthRef.current = true;
+                setSelectedMonth(e.target.value);
+              }}
+              aria-label="Pilih bulan tagihan"
+              className="rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-amber-500 focus:outline-none tabular-nums"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCfgAmount(String(settings.monthlyDueAmount));
+                  setCfgDueDay(String(settings.dueDayOfMonth));
+                  setCfgTemplate(settings.reminderTemplate);
+                  setShowConfigModal(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+              >
+                <Settings2 className="h-3.5 w-3.5 text-indigo-600" />
+                Atur Tagihan
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => {
-                setCfgAmount(String(settings.monthlyDueAmount));
-                setCfgDueDay(String(settings.dueDayOfMonth));
-                setCfgTemplate(settings.reminderTemplate);
-                setShowConfigModal(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+              disabled={stats.unpaidCount === 0 || sendingBulk}
+              onClick={handleRemindAllUnpaid}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-amber-700 disabled:opacity-50 whitespace-nowrap shrink-0"
             >
-              <Settings2 className="h-3.5 w-3.5 text-indigo-600" />
-              Atur Tagihan
+              <Bell className="h-3.5 w-3.5" />
+              {sendingBulk
+                ? 'Memproses...'
+                : `Ingatkan Belum Membayar (${stats.unpaidCount})`}
             </button>
-          )}
-          <button
-            type="button"
-            disabled={stats.unpaidCount === 0 || sendingBulk}
-            onClick={handleRemindAllUnpaid}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-amber-700 disabled:opacity-50 whitespace-nowrap shrink-0"
-          >
-            <Bell className="h-3.5 w-3.5" />
-            {sendingBulk
-              ? 'Memproses...'
-              : `Ingatkan Belum Membayar (${stats.unpaidCount})`}
-          </button>
+          </div>
         </div>
       </div>
 

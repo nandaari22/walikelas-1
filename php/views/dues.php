@@ -103,35 +103,40 @@ $bulkMsgText = implode("\n", $bulkReminderMessage);
 ?>
 
 <div class="rk-stack">
-  <div class="rk-page-head">
-    <div class="rk-page-title-wrap">
-      <span class="rk-page-icon" style="background:linear-gradient(135deg,#f59e0b,#ea580c);font-weight:700;">&#9873;</span>
-      <div>
-        <h1 class="rk-page-title">Daftar Tagihan Kas Seluruh Siswa</h1>
-        <p class="rk-page-sub tabular-nums">
-          <?= rkEsc(rkFormatMonthId($selectedMonth)) ?> (<?= $wc ?> Minggu) ·
-          <?= rkEsc(rkFormatRupiah((int) $settings['monthlyDueAmount'])) ?> / bulan (<?= rkEsc(rkFormatRupiah($weeklyNominal)) ?> / minggu) ·
-          <span style="font-weight:600;color:#047857;"><?= $paidCount ?> Sudah Membayar</span> ·
-          <span style="font-weight:600;color:#be123c;"><?= $unpaidCount ?> Belum Membayar</span>
-        </p>
+  <section class="rk-card">
+    <div class="rk-card-bar bar-amber"></div>
+    <div style="padding:20px 24px;display:flex;flex-direction:column;gap:16px;">
+      <div class="rk-page-title-wrap">
+        <span class="rk-page-icon" style="background:linear-gradient(135deg,#f59e0b,#ea580c);font-weight:700;">&#9873;</span>
+        <div style="min-width:0;">
+          <h1 class="rk-page-title">Daftar Tagihan Kas Seluruh Siswa</h1>
+          <p class="rk-page-sub tabular-nums">
+            <?= rkEsc(rkFormatMonthId($selectedMonth)) ?> (<?= $wc ?> Minggu) ·
+            <?= rkEsc(rkFormatRupiah((int) $settings['monthlyDueAmount'])) ?> / bulan (<?= rkEsc(rkFormatRupiah($weeklyNominal)) ?> / minggu) ·
+            <span style="font-weight:600;color:#047857;"><?= $paidCount ?> Sudah Membayar</span> ·
+            <span style="font-weight:600;color:#be123c;"><?= $unpaidCount ?> Belum Membayar</span>
+          </p>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #f1f5f9;padding-top:14px;">
+        <form method="GET" action="index.php" style="display:inline-flex;align-items:center;gap:6px;">
+          <input type="hidden" name="section" value="dues" />
+          <input type="hidden" name="status" value="<?= rkEsc($statusFilter) ?>" />
+          <input type="hidden" name="q" value="<?= rkEsc($searchQuery) ?>" />
+          <input type="month" name="month" value="<?= rkEsc($selectedMonth) ?>" onchange="this.form.submit()" class="rk-input font-mono tabular-nums" style="padding:7px 12px;font-size:12px;" />
+        </form>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <?php if ($isAdmin): ?>
+            <button type="button" onclick="openModal('modal-dues-config')" class="rk-btn rk-btn-white">Atur Tagihan</button>
+          <?php endif; ?>
+          <button type="button" <?= $unpaidCount === 0 ? 'disabled' : '' ?> onclick="openModal('modal-reminder-preview')" class="rk-btn rk-btn-amber">
+            Ingatkan Belum Membayar (<?= $unpaidCount ?>)
+          </button>
+        </div>
       </div>
     </div>
-
-    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-      <form method="GET" action="index.php" style="display:inline-flex;align-items:center;gap:6px;">
-        <input type="hidden" name="section" value="dues" />
-        <input type="hidden" name="status" value="<?= rkEsc($statusFilter) ?>" />
-        <input type="hidden" name="q" value="<?= rkEsc($searchQuery) ?>" />
-        <input type="month" name="month" value="<?= rkEsc($selectedMonth) ?>" onchange="this.form.submit()" class="rk-input font-mono tabular-nums" style="padding:7px 12px;font-size:12px;" />
-      </form>
-      <?php if ($isAdmin): ?>
-        <button type="button" onclick="openModal('modal-dues-config')" class="rk-btn rk-btn-white">Atur Tagihan</button>
-      <?php endif; ?>
-      <button type="button" <?= $unpaidCount === 0 ? 'disabled' : '' ?> onclick="openModal('modal-reminder-preview')" class="rk-btn rk-btn-amber">
-        Ingatkan Belum Membayar (<?= $unpaidCount ?>)
-      </button>
-    </div>
-  </div>
+  </section>
 
   <!-- Tagihan Table Card -->
   <section class="rk-card">

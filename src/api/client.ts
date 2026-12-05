@@ -300,6 +300,16 @@ export const classApi = {
       method: 'DELETE',
     }),
 
+  deleteAllCashTransactions: () =>
+    apiRequest<{
+      deletedAll: boolean;
+      deletedCount: number;
+      deletedMasukCount: number;
+      deletedKeluarCount: number;
+    }>('/api/cash-transactions', {
+      method: 'DELETE',
+    }),
+
   ensureMonthDues: (month: string) =>
     apiRequest<MonthlyDueRecord[]>('/api/monthly-dues/ensure-month', {
       method: 'POST',

@@ -14,22 +14,28 @@ usort($students, static function (array $a, array $b): int {
 
 <div class="rk-stack">
   <!-- Header & Action Buttons -->
-  <section class="rk-card" style="padding:24px;">
-    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;">
-      <div>
-        <div style="display:flex;align-items:center;gap:10px;">
-          <span class="rk-badge rk-badge-emerald">Data Kelas &amp; Siswa</span>
-          <span class="font-mono text-emerald" style="font-size:12.5px;font-weight:700;"><?= count($students) ?> Siswa Terdaftar</span>
+  <section class="rk-card">
+    <div class="rk-card-bar bar-violet"></div>
+    <div style="padding:20px 24px;display:flex;flex-direction:column;gap:16px;">
+      <div class="rk-page-title-wrap">
+        <span class="rk-page-icon" style="background:linear-gradient(135deg,#8b5cf6,#9333ea);font-weight:700;">&#9787;</span>
+        <div style="min-width:0;">
+          <h1 class="rk-page-title">Data Kelas &amp; Data Siswa</h1>
+          <p class="rk-page-sub">
+            Kelola identitas kelas, foto profil wali kelas maupun siswa, serta direktori lengkap anggota kelas
+          </p>
         </div>
-        <h1 class="font-display" style="margin-top:4px;font-size:22px;font-weight:700;">Daftar Anggota <?= rkEsc($settings['className']) ?></h1>
-        <p style="margin-top:2px;font-size:13px;color:#64748b;">
-          Wali Kelas: <?= rkEsc($settings['homeroomTeacher']) ?> · Tahun Ajaran <?= rkEsc($settings['academicYear']) ?>
-        </p>
       </div>
 
-      <div style="display:flex;flex-wrap:wrap;gap:10px;">
-        <button type="button" onclick="openModal('modal-add-student')" class="rk-btn rk-btn-emerald">+ Tambah Siswa Baru</button>
-        <button type="button" onclick="openModal('modal-import-csv')" class="rk-btn rk-btn-white">Impor CSV / Excel</button>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #f1f5f9;padding-top:14px;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+          <span class="rk-badge rk-badge-violet"><?= rkEsc($settings['className']) ?> · <?= count($students) ?> Siswa</span>
+          <span style="font-size:12px;color:#64748b;">Wali Kelas: <?= rkEsc($settings['homeroomTeacher']) ?> · TA <?= rkEsc($settings['academicYear']) ?></span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button type="button" onclick="openModal('modal-import-csv')" class="rk-btn rk-btn-white">Impor CSV / Excel</button>
+          <button type="button" onclick="openModal('modal-add-student')" class="rk-btn rk-btn-violet">+ Tambah Siswa Baru</button>
+        </div>
       </div>
     </div>
   </section>

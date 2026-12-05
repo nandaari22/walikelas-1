@@ -129,24 +129,45 @@ $exportQuery = http_build_query([
     'q' => $searchQuery,
 ]);
 $pdfReportMonth = $periodMode === 'harian' ? substr($selectedDate, 0, 7) : $selectedMonth;
+
+$totalAllMasukCount = 0;
+$totalAllKeluarCount = 0;
+foreach ($transactions as $t) {
+    if (($t['type'] ?? 'masuk') === 'masuk') {
+        $totalAllMasukCount++;
+    } else {
+        $totalAllKeluarCount++;
+    }
+}
+$totalAllCashCount = count($transactions);
 ?>
 
 <div class="rk-stack">
-  <div class="rk-page-head">
-    <div class="rk-page-title-wrap">
-      <span class="rk-page-icon" style="background:linear-gradient(135deg,#10b981,#0d9488);font-weight:700;">Rp</span>
-      <div>
-        <h1 class="rk-page-title">Laporan Kas Kelas Harian &amp; Rekapitulasi</h1>
-        <p class="rk-page-sub">Pencatatan kas masuk/keluar setiap hari lengkap dengan rekap saldo berjalan</p>
+  <section class="rk-card">
+    <div class="rk-card-bar bar-emerald"></div>
+    <div style="padding:20px 24px;display:flex;flex-direction:column;gap:16px;">
+      <div class="rk-page-title-wrap">
+        <span class="rk-page-icon" style="background:linear-gradient(135deg,#10b981,#0d9488);font-weight:700;">Rp</span>
+        <div style="min-width:0;">
+          <h1 class="rk-page-title">Laporan Kas Kelas Harian &amp; Rekapitulasi</h1>
+          <p class="rk-page-sub">Pencatatan kas masuk/keluar setiap hari lengkap dengan rekap saldo berjalan</p>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #f1f5f9;padding-top:14px;">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button type="button" onclick="copyTextValue(this, <?= rkEsc(json_encode($recapText)) ?>)" class="rk-btn rk-btn-white">Salin Rekap</button>
+          <a href="index.php?<?= rkEsc($exportQuery) ?>" class="rk-btn rk-btn-white">Unduh CSV</a>
+          <a href="index.php?page=report&amp;type=financial&amp;month=<?= rkEsc($pdfReportMonth) ?>" target="_blank" class="rk-btn rk-btn-sky-soft">Unduh PDF</a>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button type="button" onclick="openModal('modal-add-cash')" class="rk-btn rk-btn-emerald">+ Catat Transaksi Kas</button>
+          <?php if ($isAdmin && $totalAllCashCount > 0): ?>
+            <button type="button" onclick="openModal('modal-delete-all-cash')" class="rk-btn rk-btn-danger-soft">Hapus Semua Data Kas</button>
+          <?php endif; ?>
+        </div>
       </div>
     </div>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;">
-      <button type="button" onclick="copyTextValue(this, <?= rkEsc(json_encode($recapText)) ?>)" class="rk-btn rk-btn-white">Salin Rekap</button>
-      <a href="index.php?<?= rkEsc($exportQuery) ?>" class="rk-btn rk-btn-white">Unduh CSV</a>
-      <a href="index.php?page=report&amp;type=financial&amp;month=<?= rkEsc($pdfReportMonth) ?>" target="_blank" class="rk-btn rk-btn-sky-soft">Unduh PDF</a>
-      <button type="button" onclick="openModal('modal-add-cash')" class="rk-btn rk-btn-emerald">+ Catat Transaksi Kas</button>
-    </div>
-  </div>
+  </section>
 
   <!-- KPI Strip -->
   <div class="rk-grid-4">
@@ -403,3 +424,38 @@ function onCashTypeChange(val) {
   stWrap.style.display = (val === 'masuk') ? 'block' : 'none';
 }
 </script>
+
+<?php if ($isAdmin && $totalAllCashCount > 0): ?>
+<!-- Modal: Confirm Delete All Cash Transactions -->
+<div id="modal-delete-all-cash" class="rk-modal-backdrop" onclick="if(event.target===this)closeModal('modal-delete-all-cash')">
+  <div class="rk-modal">
+    <div class="rk-modal-head" style="background:rgba(255,241,242,0.7);border-bottom-color:#fecdd3;">
+      <h3 class="font-display" style="font-size:17px;font-weight:700;color:#9f1239;">Hapus Semua Data Kas Kelas?</h3>
+      <button type="button" class="rk-close-btn" onclick="closeModal('modal-delete-all-cash')">&times;</button>
+    </div>
+    <form method="POST" action="index.php?section=cash" class="rk-modal-body rk-stack-sm">
+      <?= rkCsrfInput() ?>
+      <input type="hidden" name="action" value="delete_all_cash" />
+
+      <p style="font-size:13.5px;color:#334155;line-height:1.55;">
+        Tindakan ini akan menghapus seluruh <strong class="tabular-nums"><?= $totalAllCashCount ?> transaksi kas</strong>
+        (<?= $totalAllMasukCount ?> pemasukan dan <?= $totalAllKeluarCount ?> pengeluaran) dengan total saldo saat ini
+        <strong class="font-mono tabular-nums"><?= rkEsc(rkFormatRupiah($totalBalance)) ?></strong>.
+      </p>
+
+      <div class="rk-alert rk-alert-warn" style="font-size:12px;">
+        <span>
+          Semua transaksi yang dihapus akan otomatis diarsipkan ke tabel <code>hapus_pemasukan</code> dan
+          <code>hapus_pengeluaran</code>. Sebaiknya buat cadangan di menu Backup &amp; Restore sebelum menghapus seluruh data.
+        </span>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:6px;">
+        <button type="button" onclick="closeModal('modal-delete-all-cash')" class="rk-btn rk-btn-white">Batal</button>
+        <button type="submit" class="rk-btn rk-btn-danger">Ya, Hapus Semua Data Kas</button>
+      </div>
+    </form>
+  </div>
+</div>
+<?php endif; ?>
+

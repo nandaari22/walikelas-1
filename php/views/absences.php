@@ -367,46 +367,51 @@ $filteredAnnualRows = array_values(array_filter($annualRows, static function (ar
 
 <div class="rk-stack">
   <!-- Header + Sub-Menu Tabs -->
-  <div class="rk-page-head">
-    <div class="rk-page-title-wrap">
-      <span class="rk-page-icon" style="background:<?= $activeSubMenu === 'laporan' ? 'linear-gradient(135deg,#f43f5e,#db2777)' : ($activeSubMenu === 'rekap_bulanan' ? 'linear-gradient(135deg,#0ea5e9,#4f46e5)' : 'linear-gradient(135deg,#7c3aed,#4338ca)') ?>;font-weight:700;">&#10003;</span>
-      <div>
-        <h1 class="rk-page-title">
-          <?php if ($activeSubMenu === 'laporan'): ?>
-            Laporan Siswa Tidak Masuk &amp; Bukti Surat
-          <?php elseif ($activeSubMenu === 'rekap_bulanan'): ?>
-            Rekap Ketidakhadiran Bulanan
-          <?php else: ?>
-            Rekap Ketidakhadiran Tahunan &amp; Semester
-          <?php endif; ?>
-        </h1>
-        <p class="rk-page-sub tabular-nums">
-          <?php if ($activeSubMenu === 'laporan'): ?>
-            Pelaporan siswa Sakit, Izin, dan Alpha — unggah surat keterangan dokter atau foto wajib untuk status Sakit dan Izin
-          <?php elseif ($activeSubMenu === 'rekap_bulanan'): ?>
-            <?= rkEsc(rkFormatMonthId($recapMonth)) ?> ·
-            <span style="font-weight:600;color:#0369a1;"><?= $mTotalSakit ?> Sakit</span> ·
-            <span style="font-weight:600;color:#b45309;"><?= $mTotalIzin ?> Izin</span> ·
-            <span style="font-weight:600;color:#be123c;"><?= $mTotalAlpha ?> Alpha</span>
-          <?php else: ?>
-            Tahun Ajaran <?= rkEsc($annualAcademicYearLabel) ?> · <?= rkEsc($annualPeriodLabel) ?> ·
-            <span style="font-weight:600;color:#0369a1;"><?= $aTotalSakit ?> Sakit</span> ·
-            <span style="font-weight:600;color:#b45309;"><?= $aTotalIzin ?> Izin</span> ·
-            <span style="font-weight:600;color:#be123c;"><?= $aTotalAlpha ?> Alpha</span>
-          <?php endif; ?>
-        </p>
+  <section class="rk-card">
+    <div class="rk-card-bar <?= $activeSubMenu === 'laporan' ? 'bar-rose' : ($activeSubMenu === 'rekap_bulanan' ? 'bar-sky' : 'bar-violet') ?>"></div>
+    <div style="padding:20px 24px;display:flex;flex-direction:column;gap:16px;">
+      <div class="rk-page-title-wrap">
+        <span class="rk-page-icon" style="background:<?= $activeSubMenu === 'laporan' ? 'linear-gradient(135deg,#f43f5e,#db2777)' : ($activeSubMenu === 'rekap_bulanan' ? 'linear-gradient(135deg,#0ea5e9,#4f46e5)' : 'linear-gradient(135deg,#7c3aed,#4338ca)') ?>;font-weight:700;">&#10003;</span>
+        <div style="min-width:0;">
+          <h1 class="rk-page-title">
+            <?php if ($activeSubMenu === 'laporan'): ?>
+              Laporan Siswa Tidak Masuk &amp; Bukti Surat
+            <?php elseif ($activeSubMenu === 'rekap_bulanan'): ?>
+              Rekap Ketidakhadiran Bulanan
+            <?php else: ?>
+              Rekap Ketidakhadiran Tahunan &amp; Semester
+            <?php endif; ?>
+          </h1>
+          <p class="rk-page-sub tabular-nums">
+            <?php if ($activeSubMenu === 'laporan'): ?>
+              Pelaporan siswa Sakit, Izin, dan Alpha — unggah surat keterangan dokter atau foto wajib untuk status Sakit dan Izin
+            <?php elseif ($activeSubMenu === 'rekap_bulanan'): ?>
+              <?= rkEsc(rkFormatMonthId($recapMonth)) ?> ·
+              <span style="font-weight:600;color:#0369a1;"><?= $mTotalSakit ?> Sakit</span> ·
+              <span style="font-weight:600;color:#b45309;"><?= $mTotalIzin ?> Izin</span> ·
+              <span style="font-weight:600;color:#be123c;"><?= $mTotalAlpha ?> Alpha</span>
+            <?php else: ?>
+              Tahun Ajaran <?= rkEsc($annualAcademicYearLabel) ?> · <?= rkEsc($annualPeriodLabel) ?> ·
+              <span style="font-weight:600;color:#0369a1;"><?= $aTotalSakit ?> Sakit</span> ·
+              <span style="font-weight:600;color:#b45309;"><?= $aTotalIzin ?> Izin</span> ·
+              <span style="font-weight:600;color:#be123c;"><?= $aTotalAlpha ?> Alpha</span>
+            <?php endif; ?>
+          </p>
+        </div>
+      </div>
+
+      <div style="border-top:1px solid #f1f5f9;padding-top:14px;">
+        <div class="rk-segmented">
+          <a href="index.php?<?= rkEsc(http_build_query(['section' => 'absences', 'tab' => 'laporan', 'date' => $dateParam])) ?>"
+             class="rk-seg-btn <?= $activeSubMenu === 'laporan' ? 'active-rose' : '' ?>">Laporan Absensi</a>
+          <a href="index.php?<?= rkEsc(http_build_query(['section' => 'absences', 'tab' => 'rekap_bulanan', 'month' => $recapMonth])) ?>"
+             class="rk-seg-btn <?= $activeSubMenu === 'rekap_bulanan' ? 'active-indigo' : '' ?>">Rekap Bulanan</a>
+          <a href="index.php?<?= rkEsc(http_build_query(['section' => 'absences', 'tab' => 'rekap_tahunan', 'year' => $annualStartYear, 'period' => $annualPeriod])) ?>"
+             class="rk-seg-btn <?= $activeSubMenu === 'rekap_tahunan' ? 'active-indigo' : '' ?>">Rekap Tahunan</a>
+        </div>
       </div>
     </div>
-
-    <div class="rk-segmented">
-      <a href="index.php?<?= rkEsc(http_build_query(['section' => 'absences', 'tab' => 'laporan', 'date' => $dateParam])) ?>"
-         class="rk-seg-btn <?= $activeSubMenu === 'laporan' ? 'active-rose' : '' ?>">Laporan Absensi</a>
-      <a href="index.php?<?= rkEsc(http_build_query(['section' => 'absences', 'tab' => 'rekap_bulanan', 'month' => $recapMonth])) ?>"
-         class="rk-seg-btn <?= $activeSubMenu === 'rekap_bulanan' ? 'active-indigo' : '' ?>">Rekap Bulanan</a>
-      <a href="index.php?<?= rkEsc(http_build_query(['section' => 'absences', 'tab' => 'rekap_tahunan', 'year' => $annualStartYear, 'period' => $annualPeriod])) ?>"
-         class="rk-seg-btn <?= $activeSubMenu === 'rekap_tahunan' ? 'active-indigo' : '' ?>">Rekap Tahunan</a>
-    </div>
-  </div>
+  </section>
 
   <?php if ($activeSubMenu === 'laporan'): ?>
     <!-- Sub-menu 1: Laporan Siswa Tidak Masuk & Bukti Surat (2-Kolom: Form Catat + Daftar Riwayat) -->

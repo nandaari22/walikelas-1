@@ -366,6 +366,18 @@ export default function App() {
     [refreshBootstrapSilently]
   );
 
+  const handleAllTransactionsDeleted = useCallback(() => {
+    setDb((prev) =>
+      prev
+        ? {
+            ...prev,
+            cashTransactions: [],
+          }
+        : prev
+    );
+    void refreshBootstrapSilently();
+  }, [refreshBootstrapSilently]);
+
   const handleDuesUpdated = useCallback(
     (updated: MonthlyDueRecord[], replacedCashTransactions?: CashTransaction[]) => {
       setDb((prev) => {
@@ -1008,6 +1020,7 @@ export default function App() {
                   treasurerName={isAdmin ? db.settings.treasurerName : authUser.displayName}
                   onTransactionAdded={handleTransactionAdded}
                   onTransactionDeleted={handleTransactionDeleted}
+                  onAllTransactionsDeleted={handleAllTransactionsDeleted}
                 />
               )}
 

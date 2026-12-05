@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, CalendarDays, Check, Copy, Download, FileDown, Plus, Scale, Search, Trash2, Wallet, X } from 'lucide-react';
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarDays, Check, Copy, Download, FileDown, Plus, Scale, Search, Trash2, Wallet, X } from 'lucide-react';
 import { classApi } from '../api/client';
 import type { CashTransaction, CashType, ClassSettings, Student } from '../shared/types';
 import { formatDateId, formatMonthId, formatRupiah } from '../utils/formatters';
@@ -12,6 +12,7 @@ interface CashLedgerViewProps {
   treasurerName: string;
   onTransactionAdded: (tx: CashTransaction) => void;
   onTransactionDeleted: (id: string) => void;
+  onAllTransactionsDeleted: () => void;
 }
 
 const INCOME_CATEGORIES = ['Iuran Kas Bulanan', 'Kas Harian', 'Sumbangan', 'Lainnya'];
@@ -31,6 +32,7 @@ export function CashLedgerView({
   treasurerName,
   onTransactionAdded,
   onTransactionDeleted,
+  onAllTransactionsDeleted,
 }: CashLedgerViewProps) {
   const latestDate = useMemo(() => {
     if (transactions.length === 0) return new Date().toISOString().slice(0, 10);
@@ -61,6 +63,12 @@ export function CashLedgerView({
   const [formStudentId, setFormStudentId] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Delete all cash confirmation modal state
+  const [showDeleteAllModal, setShowDeleteAllModal] = useState(false);
+  const [deletingAll, setDeletingAll] = useState(false);
+  const [deleteAllError, setDeleteAllError] = useState<string | null>(null);
+  const [deleteAllNotice, setDeleteAllNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!manualPeriodRef.current) {
@@ -238,6 +246,39 @@ export function CashLedgerView({
     }
   };
 
+  const totalCashBreakdown = useMemo(() => {
+    let masukCount = 0;
+    let keluarCount = 0;
+    for (const tx of transactions) {
+      if (tx.type === 'masuk') masukCount += 1;
+      else keluarCount += 1;
+    }
+    return {
+      totalCount: transactions.length,
+      masukCount,
+      keluarCount,
+    };
+  }, [transactions]);
+
+  const handleConfirmDeleteAll = async () => {
+    setDeleteAllError(null);
+    setDeletingAll(true);
+    try {
+      const res = await classApi.deleteAllCashTransactions();
+      setShowDeleteAllModal(false);
+      onAllTransactionsDeleted();
+      setDeleteAllNotice(
+        `Berhasil menghapus ${res.deletedCount} data kas (${res.deletedMasukCount} pemasukan & ${res.deletedKeluarCount} pengeluaran) dan mengarsipkannya ke riwayat hapus.`
+      );
+    } catch (err) {
+      setDeleteAllError(
+        err instanceof Error ? err.message : 'Gagal menghapus seluruh data kas kelas.'
+      );
+    } finally {
+      setDeletingAll(false);
+    }
+  };
+
   const handleCopyRecap = async () => {
     const lines = [
       `REKAP KAS KELAS (${periodTitle})`,
@@ -290,13 +331,13 @@ export function CashLedgerView({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
         <div className="flex items-start gap-3.5">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
             <Wallet className="h-5 w-5" />
           </span>
-          <div>
-            <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
+          <div className="min-w-0">
+            <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
               Laporan Kas Kelas Harian & Rekapitulasi
             </h1>
             <p className="mt-1 text-sm text-slate-600">
@@ -304,66 +345,102 @@ export function CashLedgerView({
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={handleCopyRecap}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
-          >
-            {copiedRecap ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-emerald-600" />
-                Rekap Disalin
-              </>
-            ) : (
-              <>
-                <Copy className="h-3.5 w-3.5 text-indigo-600" />
-                Salin Rekap
-              </>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopyRecap}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+            >
+              {copiedRecap ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  Rekap Disalin
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5 text-indigo-600" />
+                  Salin Rekap
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+            >
+              <Download className="h-3.5 w-3.5 text-amber-600" />
+              Unduh CSV
+            </button>
+            <button
+              type="button"
+              disabled={exportingPdf}
+              onClick={async () => {
+                setExportingPdf(true);
+                try {
+                  const targetMonth =
+                    periodMode === 'harian' ? selectedDate.slice(0, 7) : selectedMonth;
+                  const { downloadMonthlyFinancialPdf } = await import('../utils/pdfReports');
+                  downloadMonthlyFinancialPdf({
+                    month: targetMonth,
+                    settings,
+                    students,
+                    transactions,
+                  });
+                } finally {
+                  setExportingPdf(false);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-sky-700 hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap shrink-0"
+            >
+              <FileDown className="h-3.5 w-3.5 text-sky-600" />
+              {exportingPdf ? 'Menyiapkan...' : 'Unduh PDF'}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleOpenModal}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 whitespace-nowrap shrink-0"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Catat Transaksi Kas
+            </button>
+            {isAdmin && transactions.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteAllError(null);
+                  setShowDeleteAllModal(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 hover:border-rose-300 whitespace-nowrap shrink-0"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Hapus Semua Data Kas
+              </button>
             )}
-          </button>
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
-          >
-            <Download className="h-3.5 w-3.5 text-amber-600" />
-            Unduh CSV
-          </button>
-          <button
-            type="button"
-            disabled={exportingPdf}
-            onClick={async () => {
-              setExportingPdf(true);
-              try {
-                const targetMonth =
-                  periodMode === 'harian' ? selectedDate.slice(0, 7) : selectedMonth;
-                const { downloadMonthlyFinancialPdf } = await import('../utils/pdfReports');
-                downloadMonthlyFinancialPdf({
-                  month: targetMonth,
-                  settings,
-                  students,
-                  transactions,
-                });
-              } finally {
-                setExportingPdf(false);
-              }
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-sky-700 hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap shrink-0"
-          >
-            <FileDown className="h-3.5 w-3.5 text-sky-600" />
-            {exportingPdf ? 'Menyiapkan...' : 'Unduh PDF'}
-          </button>
-          <button
-            type="button"
-            onClick={handleOpenModal}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 whitespace-nowrap shrink-0"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Catat Transaksi Kas
-          </button>
+          </div>
         </div>
       </div>
+
+      {deleteAllNotice && (
+        <div
+          role="status"
+          className="flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-900"
+        >
+          <span>{deleteAllNotice}</span>
+          <button
+            type="button"
+            onClick={() => setDeleteAllNotice(null)}
+            className="text-emerald-700 hover:text-emerald-950"
+            aria-label="Tutup pemberitahuan"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* Recap KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -897,6 +974,90 @@ export function CashLedgerView({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Delete All Cash Transactions Modal */}
+      {isAdmin && showDeleteAllModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => {
+            if (!deletingAll) setShowDeleteAllModal(false);
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-rose-200 bg-white overflow-hidden shadow-lg"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-rose-100 bg-rose-50/60 px-6 py-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-100 text-rose-700">
+                  <AlertTriangle className="h-4 w-4" />
+                </span>
+                <h3 className="font-display text-base font-semibold text-slate-900">
+                  Hapus Semua Data Kas Kelas?
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={deletingAll}
+                onClick={() => setShowDeleteAllModal(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 disabled:opacity-50"
+                aria-label="Tutup konfirmasi hapus semua data kas"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 text-sm text-slate-700">
+              <p>
+                Tindakan ini akan menghapus seluruh{' '}
+                <strong className="font-semibold text-slate-900 tabular-nums">
+                  {totalCashBreakdown.totalCount} transaksi kas
+                </strong>{' '}
+                ({totalCashBreakdown.masukCount} pemasukan dan {totalCashBreakdown.keluarCount}{' '}
+                pengeluaran) dengan total saldo saat ini{' '}
+                <strong className="font-mono font-semibold text-slate-900 tabular-nums">
+                  {formatRupiah(transactionsWithBalance.totalBalance)}
+                </strong>
+                .
+              </p>
+              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+                Semua transaksi yang dihapus akan otomatis diarsipkan ke tabel{' '}
+                <span className="font-mono">hapus_pemasukan</span> dan{' '}
+                <span className="font-mono">hapus_pengeluaran</span>. Sebaiknya buat cadangan
+                terlebih dahulu di menu Backup &amp; Restore jika sewaktu-waktu ingin memulihkannya.
+              </p>
+
+              {deleteAllError && (
+                <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                  {deleteAllError}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={deletingAll}
+                  onClick={() => setShowDeleteAllModal(false)}
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingAll}
+                  onClick={handleConfirmDeleteAll}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>{deletingAll ? 'Menghapus...' : 'Ya, Hapus Semua Data Kas'}</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
