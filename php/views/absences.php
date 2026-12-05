@@ -400,7 +400,7 @@ $filteredAnnualRows = array_values(array_filter($annualRows, static function (ar
         </div>
       </div>
 
-      <div style="border-top:1px solid #f1f5f9;padding-top:14px;">
+      <div style="border-top:1px solid #f1f5f9;padding-top:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
         <div class="rk-segmented">
           <a href="index.php?<?= rkEsc(http_build_query(['section' => 'absences', 'tab' => 'laporan', 'date' => $dateParam])) ?>"
              class="rk-seg-btn <?= $activeSubMenu === 'laporan' ? 'active-rose' : '' ?>">Laporan Absensi</a>
@@ -409,6 +409,9 @@ $filteredAnnualRows = array_values(array_filter($annualRows, static function (ar
           <a href="index.php?<?= rkEsc(http_build_query(['section' => 'absences', 'tab' => 'rekap_tahunan', 'year' => $annualStartYear, 'period' => $annualPeriod])) ?>"
              class="rk-seg-btn <?= $activeSubMenu === 'rekap_tahunan' ? 'active-indigo' : '' ?>">Rekap Tahunan</a>
         </div>
+        <?php if ($isAdmin && count($attendanceRecords) > 0): ?>
+          <button type="button" onclick="openModal('modal-delete-all-attendance')" class="rk-btn rk-btn-danger-soft">Hapus Semua Data Absensi</button>
+        <?php endif; ?>
       </div>
     </div>
   </section>
@@ -1059,3 +1062,45 @@ function updateAttendanceRadioStyle(radio) {
   });
 }
 </script>
+
+<?php if ($isAdmin && count($attendanceRecords) > 0):
+  $totalAllAttCount = count($attendanceRecords);
+  $totalAllNonHadirCount = 0;
+  foreach ($attendanceRecords as $attRow) {
+      if ((string) ($attRow['status'] ?? '') !== 'hadir') {
+          $totalAllNonHadirCount++;
+      }
+  }
+?>
+<!-- Modal: Confirm Delete All Attendance -->
+<div id="modal-delete-all-attendance" class="rk-modal-backdrop" onclick="if(event.target===this)closeModal('modal-delete-all-attendance')">
+  <div class="rk-modal">
+    <div class="rk-modal-head" style="background:rgba(255,241,242,0.7);border-bottom-color:#fecdd3;">
+      <h3 class="font-display" style="font-size:17px;font-weight:700;color:#9f1239;">Hapus Semua Data Absensi?</h3>
+      <button type="button" class="rk-close-btn" onclick="closeModal('modal-delete-all-attendance')">&times;</button>
+    </div>
+    <form method="POST" action="index.php?section=absences&amp;tab=laporan" class="rk-modal-body rk-stack-sm">
+      <?= rkCsrfInput() ?>
+      <input type="hidden" name="action" value="delete_all_attendance" />
+
+      <p style="font-size:13.5px;color:#334155;line-height:1.55;">
+        Tindakan ini akan menghapus seluruh <strong class="tabular-nums"><?= $totalAllAttCount ?> catatan absensi</strong>
+        (termasuk <strong style="color:#be123c;" class="tabular-nums"><?= $totalAllNonHadirCount ?> laporan Sakit/Izin/Alpha</strong>)
+        dari semua tanggal, rekap bulanan, dan rekap tahunan.
+      </p>
+
+      <div class="rk-alert rk-alert-warn" style="font-size:12px;">
+        <span>
+          Data absensi yang telah dihapus tidak dapat dikembalikan langsung. Sebaiknya buat cadangan di menu
+          Backup &amp; Restore sebelum menghapus seluruh data.
+        </span>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:6px;">
+        <button type="button" onclick="closeModal('modal-delete-all-attendance')" class="rk-btn rk-btn-white">Batal</button>
+        <button type="submit" class="rk-btn rk-btn-danger">Ya, Hapus Semua Data Absensi</button>
+      </div>
+    </form>
+  </div>
+</div>
+<?php endif; ?>

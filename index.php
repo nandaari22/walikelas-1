@@ -543,6 +543,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 rkSetFlash('success', 'Catatan absensi berhasil dihapus.');
                 rkRedirect('section=absences&date=' . urlencode($dateParam));
+            } elseif ($postAction === 'delete_all_attendance') {
+                if (!$isAdminPost) {
+                    throw new RuntimeException('Hanya Admin / Wali Kelas yang dapat menghapus seluruh data absensi.');
+                }
+                $delRes = repoDeleteAllAttendance($pdo);
+                rkSetFlash(
+                    'success',
+                    'Berhasil menghapus seluruh ' . (int) $delRes['deletedCount'] . ' data absensi (' .
+                    (int) $delRes['deletedAbsentCount'] . ' catatan tidak masuk).'
+                );
+                rkRedirect('section=absences&tab=laporan');
             } elseif ($postAction === 'add_student') {
                 $name = trim((string) ($_POST['name'] ?? ''));
                 $nis = trim((string) ($_POST['nis'] ?? ''));

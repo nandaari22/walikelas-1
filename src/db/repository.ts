@@ -165,8 +165,19 @@ function appendJsonArchiveBatch(
       : existing && Array.isArray(existing[listKey])
       ? (existing[listKey] as unknown[])
       : [];
-    list.push(...entries);
-    writeJsonAtomic(filePath, { [listKey]: list });
+    const byId = new Map<string, Record<string, unknown>>();
+    const withoutId: unknown[] = [];
+    for (const item of [...list, ...entries]) {
+      if (item && typeof item === 'object' && !Array.isArray(item)) {
+        const rec = item as Record<string, unknown>;
+        if (typeof rec.id === 'string' && rec.id.trim() !== '') {
+          byId.set(rec.id, rec);
+          continue;
+        }
+      }
+      withoutId.push(item);
+    }
+    writeJsonAtomic(filePath, { [listKey]: [...withoutId, ...Array.from(byId.values())] });
   } catch (err) {
     console.warn(`Failed to append archive to ${filePath}:`, err);
   }
@@ -3695,6 +3706,62 @@ export async function deleteAttendanceById(id: string): Promise<boolean> {
   } catch (error) {
     markPostgresUnavailable(error);
     if (!isPostgresActive()) return deleteLocal();
+    throw error;
+  }
+}
+
+export async function deleteAllAttendanceInDb(): Promise<{
+  deletedCount: number;
+  deletedAbsentCount: number;
+}> {
+  await ensureDatabaseSeeded();
+
+  const deleteAllLocal = () => {
+    const local = readLocalDb();
+    const deletedCount = local.attendanceRecords.length;
+    const deletedAbsentCount = local.attendanceRecords.filter(
+      (r) => r.status !== 'hadir'
+    ).length;
+    local.attendanceRecords = [];
+    writeLocalDb(local, ['absensi']);
+    return { deletedCount, deletedAbsentCount };
+  };
+
+  if (isMysqlActive()) {
+    try {
+      const pool = getMysqlPool(true);
+      const [rows] = await withMysqlRetry(() =>
+        pool.query<RowDataPacket[]>('SELECT status FROM attendance_records')
+      );
+      const deletedCount = rows.length;
+      const deletedAbsentCount = rows.filter(
+        (r) => String(r.status || '') !== 'hadir'
+      ).length;
+      await withMysqlRetry(() => pool.query('DELETE FROM attendance_records'));
+      return { deletedCount, deletedAbsentCount };
+    } catch (error) {
+      markMysqlUnavailable(error);
+      if (!isMysqlActive()) return deleteAllLocal();
+      throw error;
+    }
+  }
+
+  if (!isPostgresActive()) {
+    return deleteAllLocal();
+  }
+
+  try {
+    const deleted = await withPgRetry(() =>
+      db
+        .delete(attendanceRecords)
+        .returning({ status: attendanceRecords.status })
+    );
+    const deletedCount = deleted.length;
+    const deletedAbsentCount = deleted.filter((r) => r.status !== 'hadir').length;
+    return { deletedCount, deletedAbsentCount };
+  } catch (error) {
+    markPostgresUnavailable(error);
+    if (!isPostgresActive()) return deleteAllLocal();
     throw error;
   }
 }

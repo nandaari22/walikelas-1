@@ -393,6 +393,15 @@ export const classApi = {
       method: 'DELETE',
     }),
 
+  deleteAllAttendance: () =>
+    apiRequest<{
+      deletedAll: boolean;
+      deletedCount: number;
+      deletedAbsentCount: number;
+    }>('/api/attendance', {
+      method: 'DELETE',
+    }),
+
   exportBackup: () => apiRequest<BackupPayload>('/api/backup'),
 
   exportSqlBackup: () =>

@@ -28,6 +28,7 @@ interface AbsenceReportViewProps {
   attendanceRecords: AttendanceRecord[];
   onRecordSaved: (record: AttendanceRecord) => void;
   onRecordDeleted: (id: string) => void;
+  onAllAttendanceDeleted?: () => void;
   onInspectProof: (record: AttendanceRecord) => void;
   onSelectStudent: (student: Student) => void;
 }
@@ -127,11 +128,16 @@ export function AbsenceReportView({
   attendanceRecords,
   onRecordSaved,
   onRecordDeleted,
+  onAllAttendanceDeleted,
   onInspectProof,
   onSelectStudent,
 }: AbsenceReportViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [activeSubMenu, setActiveSubMenu] = useState<AbsenceSubMenu>('laporan');
+  const [showDeleteAllModal, setShowDeleteAllModal] = useState(false);
+  const [deletingAll, setDeletingAll] = useState(false);
+  const [deleteAllError, setDeleteAllError] = useState<string | null>(null);
+  const [deleteAllNotice, setDeleteAllNotice] = useState<string | null>(null);
 
   const sortedStudents = useMemo(
     () => [...students].sort((a, b) => a.absenNo - b.absenNo),
@@ -727,6 +733,36 @@ export function AbsenceReportView({
     }
   };
 
+  const totalAttendanceBreakdown = useMemo(() => {
+    let absentCount = 0;
+    for (const r of attendanceRecords) {
+      if (r.status !== 'hadir') absentCount++;
+    }
+    return {
+      totalCount: attendanceRecords.length,
+      absentCount,
+    };
+  }, [attendanceRecords]);
+
+  const handleConfirmDeleteAll = async () => {
+    setDeleteAllError(null);
+    setDeletingAll(true);
+    try {
+      const res = await classApi.deleteAllAttendance();
+      setShowDeleteAllModal(false);
+      onAllAttendanceDeleted?.();
+      setDeleteAllNotice(
+        `Berhasil menghapus seluruh ${res.deletedCount} data absensi (${res.deletedAbsentCount} catatan ketidakhadiran).`
+      );
+    } catch (err) {
+      setDeleteAllError(
+        err instanceof Error ? err.message : 'Gagal menghapus seluruh data absensi.'
+      );
+    } finally {
+      setDeletingAll(false);
+    }
+  };
+
   const openMonthInRecap = (monthStr: string) => {
     setRecapMonth(monthStr);
     setActiveSubMenu('rekap_bulanan');
@@ -790,8 +826,8 @@ export function AbsenceReportView({
           </div>
         </div>
 
-        {/* Sub-menu Switcher */}
-        <div className="border-t border-slate-100 pt-4">
+        {/* Sub-menu Switcher & Admin Actions */}
+        <div className="border-t border-slate-100 pt-4 flex flex-wrap items-center justify-between gap-2">
           <div
             className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-50/70 p-1"
             role="tablist"
@@ -840,8 +876,39 @@ export function AbsenceReportView({
               Rekap Tahunan
             </button>
           </div>
+
+          {isAdmin && attendanceRecords.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteAllError(null);
+                setShowDeleteAllModal(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 hover:border-rose-300 whitespace-nowrap shrink-0"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Hapus Semua Data Absensi
+            </button>
+          )}
         </div>
       </div>
+
+      {deleteAllNotice && (
+        <div
+          role="status"
+          className="flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-900"
+        >
+          <span>{deleteAllNotice}</span>
+          <button
+            type="button"
+            onClick={() => setDeleteAllNotice(null)}
+            className="text-emerald-700 hover:text-emerald-950"
+            aria-label="Tutup pemberitahuan"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {activeSubMenu === 'laporan' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -2019,6 +2086,81 @@ export function AbsenceReportView({
               </div>
             )}
           </section>
+        </div>
+      )}
+
+      {/* Confirm Delete All Attendance Modal */}
+      {isAdmin && showDeleteAllModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => !deletingAll && setShowDeleteAllModal(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-rose-200 bg-white overflow-hidden shadow-lg"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-rose-100 bg-rose-50/70 px-6 py-4">
+              <h3 className="font-display text-base font-semibold text-rose-900">
+                Hapus Semua Data Absensi?
+              </h3>
+              <button
+                type="button"
+                disabled={deletingAll}
+                onClick={() => setShowDeleteAllModal(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 disabled:opacity-50"
+                aria-label="Tutup konfirmasi hapus semua data absensi"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 text-sm text-slate-700">
+              <p>
+                Tindakan ini akan menghapus seluruh{' '}
+                <strong className="font-semibold text-slate-900 tabular-nums">
+                  {totalAttendanceBreakdown.totalCount} catatan absensi
+                </strong>{' '}
+                (termasuk{' '}
+                <strong className="font-semibold text-rose-700 tabular-nums">
+                  {totalAttendanceBreakdown.absentCount} laporan Sakit/Izin/Alpha
+                </strong>
+                ) dari semua tanggal, rekap bulanan, dan rekap tahunan.
+              </p>
+              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+                Data absensi yang telah dihapus tidak dapat dikembalikan langsung. Sebaiknya buat
+                cadangan terlebih dahulu di menu Backup &amp; Restore jika sewaktu-waktu ingin
+                memulihkannya.
+              </p>
+
+              {deleteAllError && (
+                <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                  {deleteAllError}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={deletingAll}
+                  onClick={() => setShowDeleteAllModal(false)}
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingAll}
+                  onClick={handleConfirmDeleteAll}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>{deletingAll ? 'Menghapus...' : 'Ya, Hapus Semua Data Absensi'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

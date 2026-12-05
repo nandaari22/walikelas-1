@@ -173,13 +173,18 @@ function buildSnapshotFromLocalJson(): ExportableSnapshot {
       : raw && Array.isArray(raw[arc.listKey])
       ? (raw[arc.listKey] as unknown[])
       : [];
-    archiveRows[arc.table] = list
-      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
-      .map((item) => [
-        String(item.id || crypto.randomUUID()),
-        JSON.stringify(item),
-        String(item.deletedAt || nowIso),
+    const dedupMap = new Map<string, [string, string, string]>();
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      const rec = item as Record<string, unknown>;
+      const rowId = String(rec.id || crypto.randomUUID());
+      dedupMap.set(rowId, [
+        rowId,
+        JSON.stringify(rec),
+        String(rec.deletedAt || nowIso),
       ]);
+    }
+    archiveRows[arc.table] = Array.from(dedupMap.values());
   }
 
   const sessionsRaw = readJsonSafe<{ sessions?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>>(

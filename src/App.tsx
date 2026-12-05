@@ -451,6 +451,18 @@ export default function App() {
     [refreshBootstrapSilently]
   );
 
+  const handleAllAttendanceDeleted = useCallback(() => {
+    setDb((prev) =>
+      prev
+        ? {
+            ...prev,
+            attendanceRecords: [],
+          }
+        : prev
+    );
+    void refreshBootstrapSilently();
+  }, [refreshBootstrapSilently]);
+
   const handleStudentAdded = useCallback(
     (student: Student) => {
       setDb((prev) => {
@@ -1045,6 +1057,7 @@ export default function App() {
                   attendanceRecords={db.attendanceRecords}
                   onRecordSaved={handleAttendanceSaved}
                   onRecordDeleted={handleAttendanceDeleted}
+                  onAllAttendanceDeleted={handleAllAttendanceDeleted}
                   onInspectProof={setInspectedProof}
                   onSelectStudent={setSelectedStudent}
                 />

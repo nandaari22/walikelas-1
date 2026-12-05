@@ -19,6 +19,7 @@ import {
 import {
   bulkMarkPresentInDb,
   createStudentInDb,
+  deleteAllAttendanceInDb,
   deleteAllCashTransactionsInDb,
   deleteAttendanceById,
   deleteCashTransactionById,
@@ -1284,6 +1285,16 @@ async function startServer() {
     } catch (error) {
       console.error('Delete attendance failed:', error);
       sendDbAwareError(res, 'Gagal menghapus data absensi.', error);
+    }
+  });
+
+  app.delete('/api/attendance', requireAdmin, async (_req, res) => {
+    try {
+      const result = await deleteAllAttendanceInDb();
+      res.json({ deletedAll: true, ...result });
+    } catch (error) {
+      console.error('Delete all attendance failed:', error);
+      sendDbAwareError(res, 'Gagal menghapus seluruh data absensi.', error);
     }
   });
 

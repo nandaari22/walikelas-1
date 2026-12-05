@@ -1378,10 +1378,16 @@ function appendJsonArchiveEntries(string $pathKey, string $listKey, array $entri
             $list = array_values($existing['items']);
         }
     }
-    foreach ($entries as $entry) {
-        $list[] = $entry;
+    $byId = [];
+    $withoutId = [];
+    foreach (array_merge($list, $entries) as $item) {
+        if (is_array($item) && isset($item['id']) && is_string($item['id']) && trim($item['id']) !== '') {
+            $byId[$item['id']] = $item;
+        } else {
+            $withoutId[] = $item;
+        }
     }
-    writeJsonFileAtomic($filePath, [$listKey => $list], basename($filePath));
+    writeJsonFileAtomic($filePath, [$listKey => array_merge($withoutId, array_values($byId))], basename($filePath));
 }
 
 function repoRecordAuthSession(?PDO $pdo, string $action, array $user): void
@@ -2347,6 +2353,40 @@ function repoDeleteAttendance(?PDO $pdo, string $id): bool
     }
     saveLocalJsonDb($db, ['absensi']);
     return true;
+}
+
+function repoDeleteAllAttendance(?PDO $pdo): array
+{
+    if ($pdo instanceof PDO) {
+        $rows = $pdo->query('SELECT status FROM attendance_records')->fetchAll();
+        $deletedCount = count($rows);
+        $deletedAbsentCount = 0;
+        foreach ($rows as $row) {
+            if ((string) ($row['status'] ?? '') !== 'hadir') {
+                $deletedAbsentCount++;
+            }
+        }
+        $pdo->exec('DELETE FROM attendance_records');
+        return [
+            'deletedCount' => $deletedCount,
+            'deletedAbsentCount' => $deletedAbsentCount,
+        ];
+    }
+
+    $db = loadLocalJsonDb();
+    $deletedCount = count($db['attendanceRecords']);
+    $deletedAbsentCount = 0;
+    foreach ($db['attendanceRecords'] as $r) {
+        if ((string) ($r['status'] ?? '') !== 'hadir') {
+            $deletedAbsentCount++;
+        }
+    }
+    $db['attendanceRecords'] = [];
+    saveLocalJsonDb($db, ['absensi']);
+    return [
+        'deletedCount' => $deletedCount,
+        'deletedAbsentCount' => $deletedAbsentCount,
+    ];
 }
 
 function repoGetNextAbsenNo(?PDO $pdo): int
@@ -4831,6 +4871,13 @@ function executeApiRoute(?PDO $pdo, string $method, string $route): void
             jsonResponse(404, ['error' => 'Data absensi tidak ditemukan.']);
         }
         jsonResponse(200, ['deleted' => $id]);
+    }
+
+    // Delete ALL attendance records (Admin only)
+    if ($method === 'DELETE' && $route === '/attendance') {
+        requireAdmin($pdo);
+        $res = repoDeleteAllAttendance($pdo);
+        jsonResponse(200, array_merge(['deletedAll' => true], $res));
     }
 
     // Create student
