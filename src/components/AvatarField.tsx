@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Camera, Trash2 } from 'lucide-react';
 import { classApi } from '../api/client';
-import { isDisplayableProofUrl, readFileAsBase64, resolveAppUrl } from '../utils/formatters';
+import { compressImageForUpload, isDisplayableProofUrl, resolveAppUrl } from '../utils/formatters';
 
 interface AvatarCircleProps {
   name: string;
@@ -15,6 +15,13 @@ const SIZE_CLASSES: Record<NonNullable<AvatarCircleProps['size']>, string> = {
   md: 'h-10 w-10 text-xs',
   lg: 'h-12 w-12 text-sm',
   xl: 'h-16 w-16 text-base',
+};
+
+const SIZE_PIXELS: Record<NonNullable<AvatarCircleProps['size']>, number> = {
+  sm: 32,
+  md: 40,
+  lg: 48,
+  xl: 64,
 };
 
 const MONOGRAM_TONES = [
@@ -53,14 +60,20 @@ export function AvatarCircle({
   darkSurface = false,
 }: AvatarCircleProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  useEffect(() => {
+    setImgFailed(false);
+  }, [src]);
   const validSrc = isDisplayableProofUrl(src) && !imgFailed ? resolveAppUrl(src) : undefined;
   const sizeCls = SIZE_CLASSES[size];
+  const px = SIZE_PIXELS[size];
 
   if (validSrc) {
     return (
       <img
         src={validSrc}
         alt={`Foto profil ${name}`}
+        width={px}
+        height={px}
         loading="lazy"
         decoding="async"
         referrerPolicy="no-referrer"
@@ -117,11 +130,14 @@ export function AvatarPicker({
 
     setUploading(true);
     try {
-      const dataBase64 = await readFileAsBase64(file);
+      const prepared = await compressImageForUpload(file, {
+        maxDimension: 384,
+        quality: 0.82,
+      });
       const res = await classApi.uploadProof({
-        fileName: file.name,
-        mimeType: file.type,
-        dataBase64,
+        fileName: prepared.fileName,
+        mimeType: prepared.mimeType,
+        dataBase64: prepared.dataBase64,
       });
       onChange(res.url);
     } catch (err) {

@@ -352,6 +352,9 @@ export function DashboardView({
           <img
             src={resolveAppUrl(HERO_BANNER_URL)}
             alt={`Suasana belajar kelas ${settings.className}`}
+            width={960}
+            height={536}
+            loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setBannerImgFailed(true)}

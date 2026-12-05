@@ -139,6 +139,7 @@ export default function App() {
   const [activeSection, setActiveSection] = useState<AppSection>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const lastSyncRef = useRef<number>(0);
+  const syncInFlightRef = useRef<boolean>(false);
 
   // Modals
   const [inspectedProof, setInspectedProof] = useState<AttendanceRecord | null>(null);
@@ -213,7 +214,8 @@ export default function App() {
   }, [applyBootstrapData]);
 
   const refreshBootstrapSilently = useCallback(async () => {
-    if (!authUser) return;
+    if (!authUser || syncInFlightRef.current) return;
+    syncInFlightRef.current = true;
     setSyncing(true);
     try {
       const data = await classApi.bootstrap();
@@ -221,6 +223,7 @@ export default function App() {
     } catch {
       // Abaikan kegagalan sinkronisasi latar belakang; state aktif tetap dipertahankan
     } finally {
+      syncInFlightRef.current = false;
       setSyncing(false);
     }
   }, [authUser, applyBootstrapData]);
@@ -702,6 +705,9 @@ export default function App() {
               <img
                 src={resolveAppUrl(db.settings.schoolLogoUrl)}
                 alt={db?.settings.schoolName || 'Logo Sekolah'}
+                width={32}
+                height={32}
+                decoding="async"
                 className="h-8 w-8 rounded-lg object-contain bg-white/10 p-0.5 shadow-xs border border-white/10 shrink-0"
               />
             ) : (

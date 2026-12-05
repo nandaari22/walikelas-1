@@ -152,6 +152,9 @@ export function LoginView({
               <img
                 src={resolveAppUrl(CLASS_HERO_URL)}
                 alt={`Suasana kelas ${authStatus.className}`}
+                width={960}
+                height={536}
+                loading="lazy"
                 decoding="async"
                 referrerPolicy="no-referrer"
                 onError={() => setBannerFailed(true)}

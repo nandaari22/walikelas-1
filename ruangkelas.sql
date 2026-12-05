@@ -1,6 +1,6 @@
 -- ============================================================
 -- RuangKelas — Complete MySQL Dump (Source: local-json (data/))
--- Generated: 2026-12-04T16:05:51.790Z
+-- Generated: 2026-12-05T10:59:04.074Z
 -- ============================================================
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";

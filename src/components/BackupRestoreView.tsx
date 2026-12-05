@@ -37,6 +37,7 @@ interface BackupRestoreViewProps {
 }
 
 interface ParsedFilePreview {
+  file: File;
   fileName: string;
   fileSizeBytes: number;
   exportedAt?: string;
@@ -44,7 +45,6 @@ interface ParsedFilePreview {
   schoolName: string;
   academicYear: string;
   summary: BackupSummary;
-  rawPayload: unknown;
 }
 
 function formatBytes(bytes: number): string {
@@ -244,6 +244,7 @@ export function BackupRestoreView({
       const uploadsCount = Array.isArray(parsed.uploads) ? parsed.uploads.length : 0;
 
       setFilePreview({
+        file,
         fileName: file.name,
         fileSizeBytes: file.size,
         exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : undefined,
@@ -258,7 +259,6 @@ export function BackupRestoreView({
           attendanceRecords: rootData.attendanceRecords.length,
           uploads: uploadsCount,
         },
-        rawPayload: parsed,
       });
     } catch (err) {
       setFilePreview(null);
@@ -276,17 +276,20 @@ export function BackupRestoreView({
     setNotice(null);
     setRestoringFile(true);
     try {
+      const text = await filePreview.file.text();
+      const rawPayload = JSON.parse(text) as unknown;
       const result = await classApi.restoreFromBackupPayload({
-        backup: filePreview.rawPayload,
+        backup: rawPayload,
         preserveCurrentAdminPassword: preserveAdminPass,
         restoreUploads,
       });
+      const restoredName = filePreview.fileName;
       setFilePreview(null);
       setConfirmFileRestore(false);
       await onRestored();
       await fetchSnapshots();
       setNotice(
-        `Data aplikasi berhasil dipulihkan dari "${filePreview.fileName}" (${result.summary.students} siswa, ${result.summary.cashTransactions} kas, ${result.summary.monthlyDues} tagihan, ${result.summary.attendanceRecords} absensi).${
+        `Data aplikasi berhasil dipulihkan dari "${restoredName}" (${result.summary.students} siswa, ${result.summary.cashTransactions} kas, ${result.summary.monthlyDues} tagihan, ${result.summary.attendanceRecords} absensi).${
           result.preRestoreBackupId
             ? ' Cadangan otomatis sebelum pemulihan telah disimpan di riwayat server.'
             : ''

@@ -58,6 +58,7 @@ export function MonthlyDuesView({
   const [selectedMonth, setSelectedMonth] = useState(latestMonth);
   const [statusFilter, setStatusFilter] = useState<'semua' | DueStatus>('semua');
   const [searchQuery, setSearchQuery] = useState('');
+  const [visibleRowsLimit, setVisibleRowsLimit] = useState(40);
   const [sendingBulk, setSendingBulk] = useState(false);
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
   const [showConfigModal, setShowConfigModal] = useState(false);
@@ -121,7 +122,6 @@ export function MonthlyDuesView({
           student,
           status: derivedActive.status,
           paidWeeks: derivedActive.paidWeeks,
-          paidSet: new Set(derivedActive.paidWeeks),
           paidAmount: derivedActive.paidAmount,
           activeRemaining: derivedActive.remainingAmount,
           paidAt: derivedActive.paidAt,
@@ -153,6 +153,15 @@ export function MonthlyDuesView({
       return true;
     });
   }, [allStudentRows, statusFilter, searchQuery]);
+
+  useEffect(() => {
+    setVisibleRowsLimit(40);
+  }, [selectedMonth, statusFilter, searchQuery]);
+
+  const visibleRows = useMemo(
+    () => filteredRows.slice(0, visibleRowsLimit),
+    [filteredRows, visibleRowsLimit]
+  );
 
   const weeklyNominal = useMemo(() => {
     const wc = monthWeeks.length || 4;
@@ -403,12 +412,11 @@ export function MonthlyDuesView({
                   </td>
                 </tr>
               ) : (
-                filteredRows.map(
+                visibleRows.map(
                   ({
                     student,
                     status,
                     paidWeeks,
-                    paidSet,
                     paidAmount,
                     activeRemaining,
                     paidAt,
@@ -449,7 +457,7 @@ export function MonthlyDuesView({
 
                         {/* Weekly columns matching the selected month's week count (read-only from Kas Kelas) */}
                         {monthWeeks.map((wk) => {
-                          const weekPaid = paidSet.has(wk.weekNumber);
+                          const weekPaid = paidWeeks.includes(wk.weekNumber);
                           return (
                             <td key={wk.weekNumber} className="px-2 py-2.5 text-center">
                               <span
@@ -512,7 +520,7 @@ export function MonthlyDuesView({
                 </td>
                 {monthWeeks.map((wk) => {
                   const paidInWeek = allStudentRows.filter((r) =>
-                    r.paidSet.has(wk.weekNumber)
+                    r.paidWeeks.includes(wk.weekNumber)
                   ).length;
                   return (
                     <td key={wk.weekNumber} className="px-2 py-3 text-center font-mono tabular-nums">
@@ -528,6 +536,18 @@ export function MonthlyDuesView({
             </tfoot>
           </table>
         </div>
+        {filteredRows.length > visibleRowsLimit && (
+          <div className="border-t border-slate-200 bg-slate-50/60 px-6 py-3 text-center">
+            <button
+              type="button"
+              onClick={() => setVisibleRowsLimit((n) => n + 40)}
+              className="rounded-lg border border-slate-200 bg-white px-4 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Tampilkan {Math.min(40, filteredRows.length - visibleRowsLimit)} siswa lainnya (
+              {filteredRows.length - visibleRowsLimit} tersisa)
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Reminder Message Preview Modal */}

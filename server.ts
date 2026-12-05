@@ -899,6 +899,7 @@ async function startServer() {
       const ext = path.extname(rawName).slice(1).toLowerCase();
       const contentType = EXTENSION_TO_MIME[ext] || 'application/octet-stream';
       res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'public, max-age=86400');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Content-Disposition', `inline; filename="${rawName}"`);
       res.sendFile(resolvedPath);
@@ -1480,33 +1481,37 @@ async function startServer() {
       throw new Error('Lokasi snapshot tidak valid.');
     }
 
-    const record = {
-      meta: {
-        id,
-        fileName,
-        createdAt: payload.exportedAt,
-        reason,
-        className: payload.data.settings.className,
-        schoolName: payload.data.settings.schoolName,
-        sizeBytes: 0,
-        summary: payload.summary,
-      } satisfies BackupSnapshotMeta,
-      payload,
+    const meta: BackupSnapshotMeta = {
+      id,
+      fileName,
+      createdAt: payload.exportedAt,
+      reason,
+      className: payload.data.settings.className,
+      schoolName: payload.data.settings.schoolName,
+      sizeBytes: 0,
+      summary: payload.summary,
     };
 
-    const rawJson = JSON.stringify(record);
-    record.meta.sizeBytes = Buffer.byteLength(rawJson, 'utf-8');
-    const finalJson = JSON.stringify(record);
+    const rawJson = JSON.stringify({ meta, payload });
+    meta.sizeBytes = Buffer.byteLength(rawJson, 'utf-8');
 
     const tmpPath = `${targetPath}.tmp`;
-    fs.writeFileSync(tmpPath, finalJson, 'utf-8');
+    fs.writeFileSync(tmpPath, rawJson, 'utf-8');
     fs.renameSync(tmpPath, targetPath);
+
+    // Store tiny sidecar metadata so snapshot listing avoids parsing multi-MB backup blobs into RAM
+    const metaPath = path.resolve(BACKUP_DIR, `${id}.meta.json`);
+    if (metaPath.startsWith(BACKUP_DIR + path.sep)) {
+      const tmpMetaPath = `${metaPath}.tmp`;
+      fs.writeFileSync(tmpMetaPath, JSON.stringify(meta), 'utf-8');
+      fs.renameSync(tmpMetaPath, metaPath);
+    }
 
     // Keep at most 12 latest snapshots on disk
     try {
       const files = fs
         .readdirSync(BACKUP_DIR)
-        .filter((f) => f.endsWith('.json'))
+        .filter((f) => f.endsWith('.json') && !f.endsWith('.meta.json'))
         .map((f) => {
           const p = path.resolve(BACKUP_DIR, f);
           return { name: f, path: p, mtime: fs.statSync(p).mtimeMs };
@@ -1515,34 +1520,59 @@ async function startServer() {
       for (const old of files.slice(12)) {
         if (old.path.startsWith(BACKUP_DIR + path.sep)) {
           fs.unlinkSync(old.path);
+          const oldMetaPath = old.path.replace(/\.json$/, '.meta.json');
+          if (oldMetaPath.startsWith(BACKUP_DIR + path.sep) && fs.existsSync(oldMetaPath)) {
+            fs.unlinkSync(oldMetaPath);
+          }
         }
       }
     } catch {
       // Non-blocking cleanup
     }
 
-    return { meta: record.meta, payload };
+    return { meta, payload };
   };
 
   const listServerSnapshots = (): BackupSnapshotMeta[] => {
     if (!fs.existsSync(BACKUP_DIR)) return [];
     const results: BackupSnapshotMeta[] = [];
     for (const file of fs.readdirSync(BACKUP_DIR)) {
-      if (!file.endsWith('.json')) continue;
+      if (!file.endsWith('.json') || file.endsWith('.meta.json')) continue;
       const target = path.resolve(BACKUP_DIR, file);
       if (!target.startsWith(BACKUP_DIR + path.sep)) continue;
       try {
         const stat = fs.statSync(target);
         if (!stat.isFile()) continue;
+
+        const metaPath = target.replace(/\.json$/, '.meta.json');
+        if (metaPath.startsWith(BACKUP_DIR + path.sep) && fs.existsSync(metaPath)) {
+          const sidecar = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as BackupSnapshotMeta;
+          if (sidecar?.id && sidecar?.summary) {
+            results.push({
+              ...sidecar,
+              sizeBytes: sidecar.sizeBytes || stat.size,
+            });
+            continue;
+          }
+        }
+
         const parsed = JSON.parse(fs.readFileSync(target, 'utf-8')) as {
           meta?: BackupSnapshotMeta;
           payload?: BackupPayload;
         };
         if (parsed?.meta?.id && parsed?.payload?.data) {
-          results.push({
+          const item: BackupSnapshotMeta = {
             ...parsed.meta,
             sizeBytes: parsed.meta.sizeBytes || stat.size,
-          });
+          };
+          results.push(item);
+          if (metaPath.startsWith(BACKUP_DIR + path.sep)) {
+            try {
+              fs.writeFileSync(metaPath, JSON.stringify(item), 'utf-8');
+            } catch {
+              // ignore non-critical sidecar backfill failure
+            }
+          }
         }
       } catch {
         // Ignore corrupted snapshot file
@@ -1996,6 +2026,10 @@ async function startServer() {
         return;
       }
       fs.unlinkSync(target);
+      const metaTarget = path.resolve(BACKUP_DIR, `${id}.meta.json`);
+      if (metaTarget.startsWith(BACKUP_DIR + path.sep) && fs.existsSync(metaTarget)) {
+        fs.unlinkSync(metaTarget);
+      }
       res.json({ deleted: id });
     } catch (error) {
       console.error('Delete server backup failed:', error);
@@ -2209,12 +2243,12 @@ async function startServer() {
   const httpServer = http.createServer(app);
 
   if (appConfig.serveStaticDist) {
-    app.use(express.static(appConfig.distDir));
-    app.use('/src/assets', express.static(path.resolve(process.cwd(), 'src', 'assets')));
+    app.use(express.static(appConfig.distDir, { maxAge: '7d' }));
+    app.use('/src/assets', express.static(path.resolve(process.cwd(), 'src', 'assets'), { maxAge: '1d' }));
     app.use(serveNestedSpaAssets);
     app.get('*', sendProductionIndex);
   } else if (!appConfig.isDevRuntime) {
-    const staticMiddleware = express.static(appConfig.distDir);
+    const staticMiddleware = express.static(appConfig.distDir, { maxAge: '7d' });
     app.use(async (req, res, next) => {
       try {
         await ensureDistBuilt();
@@ -2223,7 +2257,7 @@ async function startServer() {
         next(err);
       }
     });
-    app.use('/src/assets', express.static(path.resolve(process.cwd(), 'src', 'assets')));
+    app.use('/src/assets', express.static(path.resolve(process.cwd(), 'src', 'assets'), { maxAge: '1d' }));
     app.use(async (req, res, next) => {
       try {
         await ensureDistBuilt();

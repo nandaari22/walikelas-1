@@ -43,8 +43,50 @@ if (!isValidDateString($dateParam)) {
 }
 
 // =========================================================================
-// SUB-MENU 1 DATA: LAPORAN ABSENSI HARIAN
+// SUB-MENU 1 DATA: LAPORAN ABSENSI & RIWAYAT KETIDAKHADIRAN HARIAN
 // =========================================================================
+$filterStatus = (string) ($_GET['status'] ?? 'semua');
+if (!in_array($filterStatus, ['semua', 'sakit', 'izin', 'alpha'], true)) {
+    $filterStatus = 'semua';
+}
+$filterDate = (string) ($_GET['filter_date'] ?? 'semua');
+if ($filterDate !== 'semua' && !isValidDateString($filterDate)) {
+    $filterDate = 'semua';
+}
+$filterMonth = (string) ($_GET['filter_month'] ?? 'semua');
+if ($filterMonth !== 'semua' && !isValidMonthString($filterMonth)) {
+    $filterMonth = 'semua';
+}
+$absenceSearch = trim((string) ($_GET['q_abs'] ?? ''));
+
+$nonHadirRecords = array_values(array_filter($attendanceRecords, static function (array $r) use ($filterStatus, $filterDate, $filterMonth, $absenceSearch, $studentMap): bool {
+    $st = (string) ($r['status'] ?? 'hadir');
+    if ($st === 'hadir') return false;
+    if ($filterStatus !== 'semua' && $st !== $filterStatus) return false;
+    $rDate = (string) ($r['date'] ?? '');
+    if ($filterDate !== 'semua' && $rDate !== $filterDate) return false;
+    if ($filterMonth !== 'semua' && !str_starts_with($rDate, $filterMonth)) return false;
+    if ($absenceSearch !== '') {
+        $q = strtolower($absenceSearch);
+        $sid = (string) ($r['studentId'] ?? '');
+        $student = $studentMap[$sid] ?? null;
+        $name = strtolower((string) ($student['name'] ?? ''));
+        $nis = strtolower((string) ($student['nis'] ?? ''));
+        $reason = strtolower((string) ($r['reason'] ?? ''));
+        if (!str_contains($name, $q) && !str_contains($nis, $q) && !str_contains($reason, $q)) {
+            return false;
+        }
+    }
+    return true;
+}));
+
+usort($nonHadirRecords, static function (array $a, array $b): int {
+    $c = strcmp((string) ($b['date'] ?? ''), (string) ($a['date'] ?? ''));
+    if ($c !== 0) return $c;
+    return strcmp((string) ($a['studentId'] ?? ''), (string) ($b['studentId'] ?? ''));
+});
+
+// Data untuk mode presensi massal harian
 $dateAttMap = [];
 foreach ($attendanceRecords as $r) {
     if ((string) $r['date'] === $dateParam) {
@@ -331,7 +373,7 @@ $filteredAnnualRows = array_values(array_filter($annualRows, static function (ar
       <div>
         <h1 class="rk-page-title">
           <?php if ($activeSubMenu === 'laporan'): ?>
-            Kelola Kehadiran &amp; Bukti Surat
+            Laporan Siswa Tidak Masuk &amp; Bukti Surat
           <?php elseif ($activeSubMenu === 'rekap_bulanan'): ?>
             Rekap Ketidakhadiran Bulanan
           <?php else: ?>
@@ -340,7 +382,7 @@ $filteredAnnualRows = array_values(array_filter($annualRows, static function (ar
         </h1>
         <p class="rk-page-sub tabular-nums">
           <?php if ($activeSubMenu === 'laporan'): ?>
-            Pencatatan kehadiran harian <?= rkEsc($settings['className']) ?> · <?= rkEsc(rkFormatShortDateId($dateParam)) ?>
+            Pelaporan siswa Sakit, Izin, dan Alpha — unggah surat keterangan dokter atau foto wajib untuk status Sakit dan Izin
           <?php elseif ($activeSubMenu === 'rekap_bulanan'): ?>
             <?= rkEsc(rkFormatMonthId($recapMonth)) ?> ·
             <span style="font-weight:600;color:#0369a1;"><?= $mTotalSakit ?> Sakit</span> ·
@@ -367,12 +409,222 @@ $filteredAnnualRows = array_values(array_filter($annualRows, static function (ar
   </div>
 
   <?php if ($activeSubMenu === 'laporan'): ?>
-    <!-- Sub-menu 1: Laporan Absensi Harian -->
-    <section class="rk-card" style="padding:24px;">
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;">
-        <div>
+    <!-- Sub-menu 1: Laporan Siswa Tidak Masuk & Bukti Surat (2-Kolom: Form Catat + Daftar Riwayat) -->
+    <div class="rk-grid-12" style="align-items:start;">
+      <!-- Kolom Kiri: Catat Ketidakhadiran Baru (5 Kolom) -->
+      <div class="rk-col-5">
+        <section class="rk-card" style="padding:0;overflow:hidden;">
+          <div class="rk-card-bar bar-rose"></div>
+          <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9;">
+            <h2 class="font-display" style="font-size:16px;font-weight:700;color:#0f172a;">Catat Ketidakhadiran Baru</h2>
+            <p style="font-size:12px;color:#64748b;margin-top:2px;">Data langsung tersinkronisasi ke Rekap Bulanan &amp; Rekap Tahunan</p>
+          </div>
+
+          <form method="POST" action="index.php?section=absences&amp;tab=laporan" enctype="multipart/form-data" style="padding:20px;display:flex;flex-direction:column;gap:16px;">
+            <?= rkCsrfInput() ?>
+            <input type="hidden" name="action" value="save_attendance" />
+            <input type="hidden" name="single_attendance" value="1" />
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+              <div>
+                <label for="form-abs-date" style="display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px;">Tanggal Tidak Masuk</label>
+                <input id="form-abs-date" type="date" name="date" value="<?= rkEsc($dateParam) ?>" required class="rk-input font-mono tabular-nums" style="width:100%;" />
+              </div>
+              <div>
+                <label for="form-abs-student" style="display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px;">Nama Siswa</label>
+                <select id="form-abs-student" name="student_id" required class="rk-select" style="width:100%;">
+                  <?php foreach ($students as $st): ?>
+                    <option value="<?= rkEsc($st['id']) ?>">
+                      <?= str_pad((string) $st['absenNo'], 2, '0', STR_PAD_LEFT) ?>. <?= rkEsc($st['name']) ?>
+                    </option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <span style="display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px;">Status Ketidakhadiran</span>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+                <label id="opt-lbl-sakit" style="cursor:pointer;border:2px solid #0284c7;background:#f0f9ff;color:#0369a1;border-radius:8px;padding:10px 8px;text-align:left;display:block;transition:all 0.15s ease;">
+                  <input type="radio" name="status" value="sakit" checked style="display:none;" onchange="onAbsenceTypeChange(this)" />
+                  <span style="display:block;font-size:12px;font-weight:700;">Sakit</span>
+                  <span style="display:block;font-size:10px;margin-top:2px;color:#0284c7;">Wajib bukti</span>
+                </label>
+                <label id="opt-lbl-izin" style="cursor:pointer;border:1px solid #cbd5e1;background:#fff;color:#475569;border-radius:8px;padding:10px 8px;text-align:left;display:block;transition:all 0.15s ease;">
+                  <input type="radio" name="status" value="izin" style="display:none;" onchange="onAbsenceTypeChange(this)" />
+                  <span style="display:block;font-size:12px;font-weight:700;">Izin</span>
+                  <span style="display:block;font-size:10px;margin-top:2px;color:#64748b;">Wajib bukti</span>
+                </label>
+                <label id="opt-lbl-alpha" style="cursor:pointer;border:1px solid #cbd5e1;background:#fff;color:#475569;border-radius:8px;padding:10px 8px;text-align:left;display:block;transition:all 0.15s ease;">
+                  <input type="radio" name="status" value="alpha" style="display:none;" onchange="onAbsenceTypeChange(this)" />
+                  <span style="display:block;font-size:12px;font-weight:700;">Alpha</span>
+                  <span style="display:block;font-size:10px;margin-top:2px;color:#64748b;">Tanpa bukti</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Upload Bukti Surat -->
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <label for="proof_file" style="font-size:12px;font-weight:600;color:#334155;">Bukti Surat / Foto Pendukung</label>
+                <span id="proof-req-badge" style="font-size:11px;font-weight:600;color:#e11d48;">Wajib diunggah</span>
+              </div>
+              <div style="border:2px dashed #cbd5e1;border-radius:10px;background:#f8fafc;padding:16px;text-align:center;">
+                <input type="file" id="proof_file" name="proof_file" accept="image/jpeg,image/png,image/webp,application/pdf" class="rk-file-input" style="width:100%;font-size:12px;" />
+                <p style="font-size:11px;color:#64748b;margin-top:6px;">Format JPG, PNG, WebP, atau PDF · Maksimal 5 MB</p>
+              </div>
+            </div>
+
+            <div>
+              <label for="form-abs-reason" style="display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px;">Keterangan / Alasan</label>
+              <textarea id="form-abs-reason" name="reason" rows="2" placeholder="Contoh: Demam tinggi sejak semalam, istirahat dokter klinik" class="rk-input" style="width:100%;font-size:13px;resize:vertical;"></textarea>
+            </div>
+
+            <button type="submit" class="rk-btn rk-btn-primary" style="padding:10px 16px;width:100%;background:#e11d48;border-color:#e11d48;font-size:13px;font-weight:600;">
+              Simpan Laporan Ketidakhadiran
+            </button>
+          </form>
+        </section>
+      </div>
+
+      <!-- Kolom Kanan: Daftar Siswa Tidak Masuk & Riwayat Harian (7 Kolom) -->
+      <div class="rk-col-7">
+        <section class="rk-card" style="padding:0;overflow:hidden;">
+          <div class="rk-card-bar bar-rose"></div>
+
+          <!-- Header Kolom Kanan: Judul & Filter Status -->
+          <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
+            <div>
+              <h2 class="font-display" style="font-size:16px;font-weight:700;color:#0f172a;">Daftar Siswa Tidak Masuk</h2>
+              <p class="font-mono tabular-nums" style="font-size:12px;color:#64748b;margin-top:2px;">
+                Menampilkan <?= count($nonHadirRecords) ?> catatan ketidakhadiran <?= $filterDate !== 'semua' ? '· Tanggal ' . rkEsc(rkFormatDateId($filterDate)) : '· Riwayat Harian' ?>
+              </p>
+            </div>
+
+            <!-- Filter Status Segmented Buttons -->
+            <div class="rk-segmented">
+              <a href="index.php?<?= rkEsc(http_build_query(['section' => 'absences', 'tab' => 'laporan', 'date' => $dateParam, 'status' => 'semua', 'filter_date' => $filterDate, 'filter_month' => $filterMonth, 'q_abs' => $absenceSearch])) ?>"
+                 class="rk-seg-btn <?= $filterStatus === 'semua' ? 'active-indigo' : '' ?>">Semua</a>
+              <a href="index.php?<?= rkEsc(http_build_query(['section' => 'absences', 'tab' => 'laporan', 'date' => $dateParam, 'status' => 'sakit', 'filter_date' => $filterDate, 'filter_month' => $filterMonth, 'q_abs' => $absenceSearch])) ?>"
+                 class="rk-seg-btn <?= $filterStatus === 'sakit' ? 'active-sky' : '' ?>">Sakit</a>
+              <a href="index.php?<?= rkEsc(http_build_query(['section' => 'absences', 'tab' => 'laporan', 'date' => $dateParam, 'status' => 'izin', 'filter_date' => $filterDate, 'filter_month' => $filterMonth, 'q_abs' => $absenceSearch])) ?>"
+                 class="rk-seg-btn <?= $filterStatus === 'izin' ? 'active-amber' : '' ?>">Izin</a>
+              <a href="index.php?<?= rkEsc(http_build_query(['section' => 'absences', 'tab' => 'laporan', 'date' => $dateParam, 'status' => 'alpha', 'filter_date' => $filterDate, 'filter_month' => $filterMonth, 'q_abs' => $absenceSearch])) ?>"
+                 class="rk-seg-btn <?= $filterStatus === 'alpha' ? 'active-rose' : '' ?>">Alpha</a>
+            </div>
+          </div>
+
+          <!-- Toolbar Pencarian & Filter Tanggal Harian / Bulan -->
+          <form method="GET" action="index.php" style="padding:12px 20px;border-bottom:1px solid #f1f5f9;background:#f8fafc;display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+            <input type="hidden" name="section" value="absences" />
+            <input type="hidden" name="tab" value="laporan" />
+            <input type="hidden" name="date" value="<?= rkEsc($dateParam) ?>" />
+            <input type="hidden" name="status" value="<?= rkEsc($filterStatus) ?>" />
+
+            <!-- Filter Tanggal Harian -->
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span style="font-size:11.5px;font-weight:600;color:#475569;">Tanggal:</span>
+              <input type="date" name="filter_date" value="<?= $filterDate !== 'semua' ? rkEsc($filterDate) : '' ?>" onchange="this.form.submit()" class="rk-input font-mono tabular-nums" style="padding:5px 8px;font-size:12px;width:138px;" />
+              <?php if ($filterDate !== 'semua'): ?>
+                <a href="index.php?<?= rkEsc(http_build_query(['section' => 'absences', 'tab' => 'laporan', 'date' => $dateParam, 'status' => $filterStatus, 'filter_date' => 'semua', 'filter_month' => $filterMonth, 'q_abs' => $absenceSearch])) ?>"
+                   class="rk-btn rk-btn-sm rk-btn-white" style="font-size:11px;padding:4px 8px;" title="Tampilkan Semua Riwayat">&times; Semua</a>
+              <?php endif; ?>
+            </div>
+
+            <!-- Filter Bulan -->
+            <select name="filter_month" onchange="this.form.submit()" class="rk-select" style="padding:5px 8px;font-size:12px;width:auto;">
+              <option value="semua" <?= $filterMonth === 'semua' ? 'selected' : '' ?>>Semua Bulan</option>
+              <?php foreach ($availableMonths as $am): ?>
+                <option value="<?= rkEsc($am) ?>" <?= $filterMonth === $am ? 'selected' : '' ?>><?= rkEsc(rkFormatMonthId($am)) ?></option>
+              <?php endforeach; ?>
+            </select>
+
+            <!-- Input Pencarian -->
+            <div style="flex:1;min-width:160px;display:flex;gap:6px;">
+              <input type="text" name="q_abs" value="<?= rkEsc($absenceSearch) ?>" placeholder="Cari nama, NIS, atau alasan..." class="rk-input" style="flex:1;padding:5px 10px;font-size:12px;" />
+              <button type="submit" class="rk-btn rk-btn-white" style="padding:5px 10px;font-size:12px;">Cari</button>
+            </div>
+          </form>
+
+          <!-- Daftar Riwayat Harian Ketidakhadiran -->
+          <div style="max-height:680px;overflow-y:auto;">
+            <?php if (count($nonHadirRecords) === 0): ?>
+              <div style="padding:48px 24px;text-align:center;color:#64748b;">
+                <p style="font-size:14px;font-weight:600;color:#334155;">Tidak ada laporan ketidakhadiran yang cocok</p>
+                <p style="font-size:12px;color:#94a3b8;margin-top:4px;">Coba atur ulang filter tanggal, status, atau kata kunci pencarian.</p>
+              </div>
+            <?php else: ?>
+              <div>
+                <?php foreach ($nonHadirRecords as $rec):
+                  $sid = (string) $rec['studentId'];
+                  $student = $studentMap[$sid] ?? null;
+                  $stVal = (string) $rec['status'];
+                  $stLabel = $stVal === 'sakit' ? 'Sakit' : ($stVal === 'izin' ? 'Izin' : 'Alpha');
+                  $stBadgeClass = $stVal === 'sakit' ? 'rk-badge-sky' : ($stVal === 'izin' ? 'rk-badge-amber' : 'rk-badge-rose');
+                  $proofUrl = (string) ($rec['proofUrl'] ?? '');
+                ?>
+                  <div style="padding:14px 20px;border-bottom:1px solid #f1f5f9;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;background:#fff;">
+                    <div style="display:flex;align-items:start;gap:12px;min-width:0;flex:1;">
+                      <?= rkRenderAvatar((string) ($student['name'] ?? 'Siswa'), $student['avatarUrl'] ?? null, 'sm') ?>
+                      <div style="min-width:0;flex:1;">
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                          <button type="button" onclick="openStudentDetailModal('<?= rkEsc($sid) ?>')" style="border:none;background:none;padding:0;font-size:13.5px;font-weight:600;color:#0f172a;cursor:pointer;text-align:left;">
+                            <?= rkEsc($student['name'] ?? 'Siswa') ?>
+                          </button>
+                          <span class="rk-badge <?= $stBadgeClass ?>"><?= $stLabel ?></span>
+                          <span class="font-mono tabular-nums" style="font-size:11.5px;font-weight:600;color:#475569;">
+                            <?= rkEsc(rkFormatDateId((string) $rec['date'])) ?>
+                          </span>
+                        </div>
+                        <p style="font-size:12px;color:#475569;margin-top:4px;line-height:1.4;">
+                          <?= !empty($rec['reason']) ? rkEsc($rec['reason']) : '<span style="color:#94a3b8;font-style:italic;">Tidak ada catatan alasan tambahan.</span>' ?>
+                        </p>
+                      </div>
+                    </div>
+
+                    <div style="display:flex;align-items:center;gap:8px;shrink-0;">
+                      <?php if ($proofUrl !== ''): ?>
+                        <button type="button" onclick="openProofModal('<?= rkEsc($rec['id']) ?>')" class="rk-btn rk-btn-sm rk-btn-white" style="font-size:11px;color:#1d4ed8;font-weight:600;">
+                          Lihat Bukti
+                        </button>
+                      <?php else: ?>
+                        <span style="font-size:11px;color:#94a3b8;padding:0 4px;">Tanpa surat</span>
+                      <?php endif; ?>
+
+                      <?php if ($isAdmin): ?>
+                        <form method="POST" action="index.php?section=absences&amp;tab=laporan" onsubmit="return confirm('Hapus catatan ketidakhadiran siswa ini?');" style="margin:0;">
+                          <?= rkCsrfInput() ?>
+                          <input type="hidden" name="action" value="delete_attendance" />
+                          <input type="hidden" name="id" value="<?= rkEsc($rec['id']) ?>" />
+                          <input type="hidden" name="date" value="<?= rkEsc($rec['date']) ?>" />
+                          <input type="hidden" name="tab" value="laporan" />
+                          <input type="hidden" name="filter_date" value="<?= rkEsc($filterDate) ?>" />
+                          <button type="submit" class="rk-btn rk-btn-sm rk-btn-white" style="color:#e11d48;padding:4px 8px;font-size:12px;" title="Hapus catatan">
+                            &#128465;
+                          </button>
+                        </form>
+                      <?php endif; ?>
+                    </div>
+                  </div>
+                <?php endforeach; ?>
+              </div>
+            <?php endif; ?>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Presensi Harian Seluruh Siswa (Mode Massal Kelas - 24 Siswa) -->
+    <details class="rk-card" style="padding:0;overflow:hidden;margin-top:24px;">
+      <summary style="padding:16px 24px;cursor:pointer;font-size:14px;font-weight:700;color:#1e293b;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;user-select:none;border-bottom:1px solid #e2e8f0;">
+        <span>&#9662; Presensi Harian Seluruh Siswa (Mode Massal Kelas <?= rkEsc($settings['className']) ?> · Tanggal <?= rkEsc(rkFormatDateId($dateParam)) ?>)</span>
+        <span style="font-size:12px;font-weight:500;color:#64748b;">Klik untuk buka/tutup presensi massal</span>
+      </summary>
+
+      <div style="padding:20px 24px;border-bottom:1px solid #f1f5f9;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;">
+        <div style="display:flex;align-items:center;gap:12px;">
           <span class="rk-badge rk-badge-sky">Absensi Harian Kelas</span>
-          <span class="font-mono text-sky" style="margin-left:8px;font-size:12.5px;font-weight:700;"><?= rkEsc($dateParam) ?></span>
+          <span class="font-mono text-sky" style="font-size:12.5px;font-weight:700;"><?= rkEsc($dateParam) ?></span>
         </div>
 
         <form method="GET" action="index.php" style="display:flex;align-items:center;gap:8px;">
@@ -383,36 +635,31 @@ $filteredAnnualRows = array_values(array_filter($annualRows, static function (ar
         </form>
       </div>
 
-      <div style="margin-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;">
-        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px;text-align:center;">
+      <div style="padding:16px 24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;background:#fff;">
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center;">
           <p style="font-size:11px;font-weight:700;color:#64748b;">Kehadiran</p>
           <p class="font-mono tabular-nums" style="margin-top:4px;font-size:18px;font-weight:700;color:#0369a1;"><?= $attRate ?>%</p>
           <p style="font-size:11px;color:#64748b;margin-top:2px;"><?= $hadirCount ?> / <?= $totalStudents ?> hadir</p>
         </div>
-        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px;text-align:center;">
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center;">
           <p style="font-size:11px;font-weight:700;color:#0369a1;">Sakit</p>
           <p class="font-mono tabular-nums" style="margin-top:4px;font-size:18px;font-weight:700;color:#0284c7;"><?= $sakitCount ?></p>
           <p style="font-size:11px;color:#64748b;margin-top:2px;">Siswa dengan surat</p>
         </div>
-        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px;text-align:center;">
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center;">
           <p style="font-size:11px;font-weight:700;color:#b45309;">Izin</p>
           <p class="font-mono tabular-nums" style="margin-top:4px;font-size:18px;font-weight:700;color:#d97706;"><?= $izinCount ?></p>
           <p style="font-size:11px;color:#64748b;margin-top:2px;">Izin keperluan lain</p>
         </div>
-        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px;text-align:center;">
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center;">
           <p style="font-size:11px;font-weight:700;color:#be123c;">Alpha / Mangkir</p>
           <p class="font-mono tabular-nums" style="margin-top:4px;font-size:18px;font-weight:700;color:#e11d48;"><?= $alphaCount ?></p>
           <p style="font-size:11px;color:#64748b;margin-top:2px;">Tanpa keterangan</p>
         </div>
       </div>
-    </section>
 
-    <section class="rk-card">
-      <div style="padding:16px 24px;border-bottom:1px solid #f1f5f9;display:flex;justify-content:space-between;align-items:center;">
-        <div>
-          <h2 class="font-display" style="font-size:16px;font-weight:700;">Daftar Presensi Siswa Tanggal <?= rkEsc(rkFormatDateId($dateParam)) ?></h2>
-          <p style="font-size:12px;color:#64748b;">Data langsung tersinkronisasi ke Rekap Bulanan &amp; Rekap Tahunan</p>
-        </div>
+      <div style="padding:14px 24px;border-top:1px solid #f1f5f9;border-bottom:1px solid #f1f5f9;display:flex;justify-content:space-between;align-items:center;background:#fff;">
+        <p style="font-size:13px;font-weight:600;color:#475569;">Daftar 24 Siswa untuk Tanggal <?= rkEsc(rkFormatDateId($dateParam)) ?></p>
         <button type="button" onclick="setAllAttendance('hadir')" class="rk-btn rk-btn-sm rk-btn-white">Set Semua Hadir</button>
       </div>
 
@@ -490,7 +737,7 @@ $filteredAnnualRows = array_values(array_filter($annualRows, static function (ar
           <button type="submit" class="rk-btn rk-btn-primary" style="padding:12px 24px;">Simpan Presensi Tanggal <?= rkEsc($dateParam) ?></button>
         </div>
       </form>
-    </section>
+    </details>
 
   <?php elseif ($activeSubMenu === 'rekap_bulanan'): ?>
     <!-- Sub-menu 2: Rekap Bulanan -->
@@ -742,6 +989,43 @@ $filteredAnnualRows = array_values(array_filter($annualRows, static function (ar
 </div>
 
 <script>
+function onAbsenceTypeChange(radio) {
+  var val = radio.value;
+  var badge = document.getElementById('proof-req-badge');
+  var lblSakit = document.getElementById('opt-lbl-sakit');
+  var lblIzin = document.getElementById('opt-lbl-izin');
+  var lblAlpha = document.getElementById('opt-lbl-alpha');
+
+  if (lblSakit) {
+    lblSakit.style.borderColor = val === 'sakit' ? '#0284c7' : '#cbd5e1';
+    lblSakit.style.borderWidth = val === 'sakit' ? '2px' : '1px';
+    lblSakit.style.background = val === 'sakit' ? '#f0f9ff' : '#fff';
+    lblSakit.style.color = val === 'sakit' ? '#0369a1' : '#475569';
+  }
+  if (lblIzin) {
+    lblIzin.style.borderColor = val === 'izin' ? '#d97706' : '#cbd5e1';
+    lblIzin.style.borderWidth = val === 'izin' ? '2px' : '1px';
+    lblIzin.style.background = val === 'izin' ? '#fffbeb' : '#fff';
+    lblIzin.style.color = val === 'izin' ? '#b45309' : '#475569';
+  }
+  if (lblAlpha) {
+    lblAlpha.style.borderColor = val === 'alpha' ? '#e11d48' : '#cbd5e1';
+    lblAlpha.style.borderWidth = val === 'alpha' ? '2px' : '1px';
+    lblAlpha.style.background = val === 'alpha' ? '#fff1f2' : '#fff';
+    lblAlpha.style.color = val === 'alpha' ? '#be123c' : '#475569';
+  }
+
+  if (badge) {
+    if (val === 'alpha') {
+      badge.textContent = 'Opsional untuk Alpha';
+      badge.style.color = '#64748b';
+    } else {
+      badge.textContent = 'Wajib diunggah';
+      badge.style.color = '#e11d48';
+    }
+  }
+}
+
 function setAllAttendance(status) {
   var radios = document.querySelectorAll('input[type="radio"][value="' + status + '"]');
   radios.forEach(function(r) {

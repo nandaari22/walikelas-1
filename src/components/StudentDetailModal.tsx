@@ -12,11 +12,11 @@ import type {
   Student,
 } from '../shared/types';
 import {
+  compressImageForUpload,
   formatDateId,
   formatMonthId,
   formatRupiah,
   getMonthWeeks,
-  readFileAsBase64,
 } from '../utils/formatters';
 import { AvatarCircle } from './AvatarField';
 
@@ -105,11 +105,14 @@ export function StudentDetailModal({
 
     setUploadingAvatar(true);
     try {
-      const dataBase64 = await readFileAsBase64(file);
+      const prepared = await compressImageForUpload(file, {
+        maxDimension: 384,
+        quality: 0.82,
+      });
       const uploaded = await classApi.uploadProof({
-        fileName: file.name,
-        mimeType: file.type,
-        dataBase64,
+        fileName: prepared.fileName,
+        mimeType: prepared.mimeType,
+        dataBase64: prepared.dataBase64,
       });
       const updated = await classApi.updateStudent(student.id, {
         name: student.name,

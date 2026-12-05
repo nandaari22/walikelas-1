@@ -318,3 +318,110 @@ export function readFileAsBase64(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
+
+export async function compressImageForUpload(
+  file: File,
+  options: { maxDimension?: number; quality?: number } = {}
+): Promise<{ dataBase64: string; mimeType: string; fileName: string }> {
+  const { maxDimension = 1280, quality = 0.82 } = options;
+  const compressibleTypes = ['image/jpeg', 'image/png', 'image/webp'];
+
+  if (!compressibleTypes.includes(file.type) || typeof document === 'undefined') {
+    const dataBase64 = await readFileAsBase64(file);
+    return { dataBase64, mimeType: file.type, fileName: file.name };
+  }
+
+  let bitmap: ImageBitmap | null = null;
+  let objectUrl: string | null = null;
+
+  try {
+    let srcWidth = 0;
+    let srcHeight = 0;
+    let drawSource: CanvasImageSource;
+
+    if (typeof createImageBitmap === 'function') {
+      bitmap = await createImageBitmap(file);
+      srcWidth = bitmap.width;
+      srcHeight = bitmap.height;
+      drawSource = bitmap;
+    } else {
+      objectUrl = URL.createObjectURL(file);
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Gagal memuat gambar.'));
+        el.src = objectUrl!;
+      });
+      srcWidth = img.naturalWidth || img.width;
+      srcHeight = img.naturalHeight || img.height;
+      drawSource = img;
+    }
+
+    if (srcWidth <= 0 || srcHeight <= 0) {
+      const dataBase64 = await readFileAsBase64(file);
+      return { dataBase64, mimeType: file.type, fileName: file.name };
+    }
+
+    const largestSide = Math.max(srcWidth, srcHeight);
+    if (largestSide <= maxDimension && file.size <= 160 * 1024) {
+      const dataBase64 = await readFileAsBase64(file);
+      return { dataBase64, mimeType: file.type, fileName: file.name };
+    }
+
+    const scale = largestSide > maxDimension ? maxDimension / largestSide : 1;
+    const targetWidth = Math.max(1, Math.round(srcWidth * scale));
+    const targetHeight = Math.max(1, Math.round(srcHeight * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+
+    try {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        const dataBase64 = await readFileAsBase64(file);
+        return { dataBase64, mimeType: file.type, fileName: file.name };
+      }
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(drawSource, 0, 0, targetWidth, targetHeight);
+
+      // Prefer WebP (supports alpha & higher compression); fallback to JPEG
+      let targetMime = 'image/webp';
+      let compressedDataUrl = canvas.toDataURL('image/webp', quality);
+      if (!compressedDataUrl.startsWith('data:image/webp')) {
+        targetMime = 'image/jpeg';
+        compressedDataUrl = canvas.toDataURL('image/jpeg', quality);
+      }
+
+      const originalBase64 = await readFileAsBase64(file);
+      // Keep original if already within maxDimension and smaller than re-encoded output
+      if (scale === 1 && originalBase64.length <= compressedDataUrl.length) {
+        return { dataBase64: originalBase64, mimeType: file.type, fileName: file.name };
+      }
+
+      const ext = targetMime === 'image/webp' ? 'webp' : 'jpg';
+      const baseName = file.name.replace(/\.[^.]+$/, '') || 'image';
+      return {
+        dataBase64: compressedDataUrl,
+        mimeType: targetMime,
+        fileName: `${baseName}.${ext}`,
+      };
+    } finally {
+      // Immediately release canvas backing-store RAM
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  } catch {
+    const dataBase64 = await readFileAsBase64(file);
+    return { dataBase64, mimeType: file.type, fileName: file.name };
+  } finally {
+    if (bitmap && typeof bitmap.close === 'function') {
+      bitmap.close();
+    }
+    if (objectUrl) {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+}

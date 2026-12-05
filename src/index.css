@@ -7,6 +7,10 @@
 }
 
 @layer base {
+  html, body {
+    overflow-x: clip;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: #f8fafc;
@@ -25,4 +29,11 @@
 
 .classroom-spectrum-bar {
   background: linear-gradient(90deg, #0ea5e9 0%, #10b981 28%, #f59e0b 55%, #f43f5e 78%, #8b5cf6 100%);
+}
+
+@supports (content-visibility: auto) {
+  tbody tr {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 54px;
+  }
 }

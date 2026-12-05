@@ -385,6 +385,72 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!isValidDateString($date)) {
                     throw new RuntimeException('Format tanggal absensi tidak valid.');
                 }
+
+                // Mode 1: Catat Ketidakhadiran Baru (Single Student dari Form Laporan)
+                if (isset($_POST['single_attendance']) || isset($_POST['student_id'])) {
+                    $sidStr = trim((string) ($_POST['student_id'] ?? ''));
+                    if ($sidStr === '') {
+                        throw new RuntimeException('Pilih siswa terlebih dahulu.');
+                    }
+                    if (!repoVerifyStudentExists($pdo, $sidStr)) {
+                        throw new RuntimeException('Data siswa tidak ditemukan.');
+                    }
+                    $status = (string) ($_POST['status'] ?? 'sakit');
+                    if (!in_array($status, ['hadir', 'sakit', 'izin', 'alpha'], true)) {
+                        $status = 'sakit';
+                    }
+                    $reason = trim((string) ($_POST['reason'] ?? ''));
+                    $recId = "att-{$date}-{$sidStr}";
+                    $existingRec = repoGetAttendanceById($pdo, $recId);
+
+                    if ($existingRec !== null && !$isAdminPost) {
+                        throw new RuntimeException('Catatan absensi pada tanggal tersebut sudah tersimpan. Akun siswa hanya dapat menambahkan data baru.');
+                    }
+
+                    $proofUrl = $existingRec['proofUrl'] ?? null;
+                    $proofFileName = $existingRec['proofFileName'] ?? null;
+                    $proofMimeType = $existingRec['proofMimeType'] ?? null;
+
+                    if (isset($_FILES['proof_file']) && (int) ($_FILES['proof_file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                        $uploaded = rkHandleUploadedFile($_FILES['proof_file'], array_keys(ALLOWED_MIME_EXTENSIONS), 5242880);
+                        if ($uploaded !== null) {
+                            $proofUrl = $uploaded['url'];
+                            $proofFileName = $uploaded['fileName'];
+                            $proofMimeType = $uploaded['mimeType'];
+                        }
+                    }
+
+                    if (($status === 'sakit' || $status === 'izin') && empty($proofUrl)) {
+                        throw new RuntimeException('Siswa dengan status Sakit atau Izin wajib melampirkan bukti upload surat keterangan atau foto.');
+                    }
+
+                    if ($status === 'hadir') {
+                        $reason = '';
+                        $proofUrl = null;
+                        $proofFileName = null;
+                        $proofMimeType = null;
+                    }
+
+                    repoUpsertAttendance($pdo, [
+                        'id' => $recId,
+                        'date' => $date,
+                        'studentId' => $sidStr,
+                        'status' => $status,
+                        'reason' => $reason !== '' ? safeMbSubstr($reason, 0, 280) : null,
+                        'proofUrl' => $proofUrl,
+                        'proofFileName' => $proofFileName,
+                        'proofMimeType' => $proofMimeType,
+                        'recordedAt' => isoNow(),
+                    ]);
+
+                    $stFound = repoFindStudentById($pdo, $sidStr);
+                    $sName = $stFound ? (string) $stFound['name'] : 'Siswa';
+                    $statusLabel = $status === 'sakit' ? 'Sakit' : ($status === 'izin' ? 'Izin' : ($status === 'alpha' ? 'Alpha' : 'Hadir'));
+                    rkSetFlash('success', "Laporan ketidakhadiran {$sName} ({$statusLabel}) tanggal " . rkFormatDateId($date) . " berhasil disimpan.");
+                    rkRedirect('section=absences&tab=laporan&filter_date=' . urlencode($date));
+                }
+
+                // Mode 2: Presensi Massal Harian Seluruh Kelas
                 $attInput = $_POST['att'] ?? [];
                 if (!is_array($attInput)) {
                     throw new RuntimeException('Data presensi tidak valid.');
@@ -453,7 +519,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $msg .= " ({$skippedCount} data tersimpan sebelumnya tidak diubah pada mode Siswa.)";
                 }
                 rkSetFlash('success', $msg);
-                rkRedirect('section=absences&date=' . urlencode($date));
+                rkRedirect('section=absences&tab=laporan&filter_date=' . urlencode($date));
             } elseif ($postAction === 'delete_attendance') {
                 if (!$isAdminPost) {
                     throw new RuntimeException('Hanya Admin / Wali Kelas yang dapat menghapus catatan absensi.');

@@ -39,6 +39,7 @@ export function ClassStudentsView({
 }: ClassStudentsViewProps) {
   const [filterMode, setFilterMode] = useState<'semua' | 'L' | 'P' | 'pengurus'>('semua');
   const [searchQuery, setSearchQuery] = useState('');
+  const [visibleLimit, setVisibleLimit] = useState(40);
   const [notice, setNotice] = useState<string | null>(null);
 
   // Edit Class Settings Modal
@@ -131,6 +132,15 @@ export function ClassStudentsView({
         return true;
       });
   }, [students, filterMode, searchQuery]);
+
+  useEffect(() => {
+    setVisibleLimit(40);
+  }, [filterMode, searchQuery]);
+
+  const visibleStudents = useMemo(
+    () => filteredStudents.slice(0, visibleLimit),
+    [filteredStudents, visibleLimit]
+  );
 
   const openEditClassModal = () => {
     setClsName(settings.className);
@@ -702,7 +712,7 @@ export function ClassStudentsView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {filteredStudents.map((student) => (
+                {visibleStudents.map((student) => (
                   <tr key={student.id} className="hover:bg-slate-50 transition-colors">
                     <td className="px-5 py-3 font-mono text-xs text-slate-500 tabular-nums">
                       {String(student.absenNo).padStart(2, '0')}
@@ -788,6 +798,18 @@ export function ClassStudentsView({
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+        {filteredStudents.length > visibleLimit && (
+          <div className="border-t border-slate-200 bg-slate-50/60 px-6 py-3 text-center">
+            <button
+              type="button"
+              onClick={() => setVisibleLimit((n) => n + 40)}
+              className="rounded-lg border border-slate-200 bg-white px-4 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Tampilkan {Math.min(40, filteredStudents.length - visibleLimit)} siswa lainnya (
+              {filteredStudents.length - visibleLimit} tersisa)
+            </button>
           </div>
         )}
       </section>
