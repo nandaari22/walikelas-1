@@ -388,29 +388,26 @@ function renderAttendanceSections(
 
   const monthRecords = attendanceRecords.filter((r) => r.date.startsWith(month));
   const schoolDaysSet = new Set(monthRecords.map((r) => r.date));
-  const totalHadir = monthRecords.filter((r) => r.status === 'hadir').length;
   const totalSakit = monthRecords.filter((r) => r.status === 'sakit').length;
   const totalIzin = monthRecords.filter((r) => r.status === 'izin').length;
   const totalAlpha = monthRecords.filter((r) => r.status === 'alpha').length;
-  const totalAll = monthRecords.length;
-  const overallRate = totalAll > 0 ? ((totalHadir / totalAll) * 100).toFixed(1) : '100.0';
+  const totalAbsentAll = totalSakit + totalIzin + totalAlpha;
 
   // Section 1: Summary KPI Table
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(15, 23, 42);
-  doc.text('1. Ringkasan Statistik Kehadiran Kelas', 14, y);
+  doc.text('1. Ringkasan Statistik Ketidakhadiran Kelas', 14, y);
 
   autoTable(doc, {
     startY: y + 3,
-    head: [['Hari Efektif Tercatat', 'Persentase Hadir', 'Hadir (H)', 'Sakit (S)', 'Izin (I)', 'Alpha (A)']],
+    head: [['Hari Efektif Tercatat', 'Sakit (S)', 'Izin (I)', 'Alpha (A)', 'Total Ketidakhadiran']],
     body: [[
       `${schoolDaysSet.size} Hari`,
-      `${overallRate}%`,
-      String(totalHadir),
       String(totalSakit),
       String(totalIzin),
       String(totalAlpha),
+      `${totalAbsentAll}x`,
     ]],
     theme: 'grid',
     headStyles: {
@@ -435,40 +432,39 @@ function renderAttendanceSections(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(15, 23, 42);
-  doc.text(`2. Rekapitulasi Kehadiran Per Siswa (${formatMonthId(month)})`, 14, y);
+  doc.text(`2. Rekapitulasi Ketidakhadiran Per Siswa (${formatMonthId(month)})`, 14, y);
 
   const sortedStudents = [...students].sort((a, b) => a.absenNo - b.absenNo);
   const studentRows = sortedStudents.map((s) => {
     const recs = monthRecords.filter((r) => r.studentId === s.id);
-    const h = recs.filter((r) => r.status === 'hadir').length;
     const sk = recs.filter((r) => r.status === 'sakit').length;
     const iz = recs.filter((r) => r.status === 'izin').length;
     const al = recs.filter((r) => r.status === 'alpha').length;
-    const tot = recs.length;
-    const pct = tot > 0 ? `${((h / tot) * 100).toFixed(1)}%` : '—';
+    const totAbsent = sk + iz + al;
     const note =
       al > 0
         ? `Perlu pembinaan (${al} Alpha)`
         : sk + iz >= 3
         ? 'Pantau ketidakhadiran'
-        : 'Baik';
+        : totAbsent === 0
+        ? 'Nihil Absen'
+        : `${totAbsent}x tidak masuk`;
     return [
       String(s.absenNo).padStart(2, '0'),
       s.nis,
       s.name,
       s.gender,
-      String(h),
       String(sk),
       String(iz),
       String(al),
-      pct,
+      String(totAbsent),
       note,
     ];
   });
 
   autoTable(doc, {
     startY: y + 3,
-    head: [['No', 'NIS', 'Nama Siswa', 'L/P', 'H', 'S', 'I', 'A', '% Hadir', 'Catatan']],
+    head: [['No', 'NIS', 'Nama Siswa', 'L/P', 'S', 'I', 'A', 'Total Absen', 'Keterangan']],
     body: studentRows,
     theme: 'striped',
     headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontSize: 8 },
@@ -479,17 +475,16 @@ function renderAttendanceSections(
       3: { cellWidth: 10, halign: 'center' },
       4: { cellWidth: 10, halign: 'center' },
       5: { cellWidth: 10, halign: 'center' },
-      6: { cellWidth: 10, halign: 'center' },
-      7: { cellWidth: 10, halign: 'center', fontStyle: 'bold' },
-      8: { cellWidth: 17, halign: 'right', fontStyle: 'bold' },
-      9: { cellWidth: 34 },
+      6: { cellWidth: 10, halign: 'center', fontStyle: 'bold' },
+      7: { cellWidth: 20, halign: 'center', fontStyle: 'bold' },
+      8: { cellWidth: 38 },
     },
     didParseCell(data) {
-      if (data.section === 'body' && data.column.index === 7) {
+      if (data.section === 'body' && data.column.index === 6) {
         const val = Number(data.cell.raw);
         if (val > 0) data.cell.styles.textColor = [185, 28, 28];
       }
-      if (data.section === 'body' && data.column.index === 9) {
+      if (data.section === 'body' && data.column.index === 8) {
         const val = String(data.cell.raw || '');
         if (val.includes('Alpha')) data.cell.styles.textColor = [185, 28, 28];
       }
@@ -614,28 +609,25 @@ export function downloadAnnualAttendancePdf(params: {
   });
 
   const schoolDaysSet = new Set(periodRecords.map((r) => r.date));
-  const totalHadir = periodRecords.filter((r) => r.status === 'hadir').length;
   const totalSakit = periodRecords.filter((r) => r.status === 'sakit').length;
   const totalIzin = periodRecords.filter((r) => r.status === 'izin').length;
   const totalAlpha = periodRecords.filter((r) => r.status === 'alpha').length;
-  const totalAll = periodRecords.length;
-  const overallRate = totalAll > 0 ? ((totalHadir / totalAll) * 100).toFixed(1) : '100.0';
+  const totalAbsentPeriod = totalSakit + totalIzin + totalAlpha;
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(15, 23, 42);
-  doc.text('1. Ringkasan Statistik Kehadiran Periode', 14, y);
+  doc.text('1. Ringkasan Statistik Ketidakhadiran Periode', 14, y);
 
   autoTable(doc, {
     startY: y + 3,
-    head: [['Hari Efektif Tercatat', 'Persentase Hadir', 'Hadir (H)', 'Sakit (S)', 'Izin (I)', 'Alpha (A)']],
+    head: [['Hari Efektif Tercatat', 'Sakit (S)', 'Izin (I)', 'Alpha (A)', 'Total Ketidakhadiran']],
     body: [[
       `${schoolDaysSet.size} Hari`,
-      `${overallRate}%`,
-      String(totalHadir),
       String(totalSakit),
       String(totalIzin),
       String(totalAlpha),
+      `${totalAbsentPeriod}x`,
     ]],
     theme: 'grid',
     headStyles: {
@@ -663,18 +655,16 @@ export function downloadAnnualAttendancePdf(params: {
 
   autoTable(doc, {
     startY: y + 3,
-    head: [['Bulan', 'Hari Tercatat', 'Hadir', 'Sakit', 'Izin', 'Alpha', 'Total Tidak Masuk']],
+    head: [['Bulan', 'Hari Tercatat', 'Sakit', 'Izin', 'Alpha', 'Total Tidak Masuk']],
     body: months.map((m) => {
       const mRecs = periodRecords.filter((r) => r.date.startsWith(m));
       const days = new Set(mRecs.map((r) => r.date)).size;
-      const h = mRecs.filter((r) => r.status === 'hadir').length;
       const s = mRecs.filter((r) => r.status === 'sakit').length;
       const i = mRecs.filter((r) => r.status === 'izin').length;
       const a = mRecs.filter((r) => r.status === 'alpha').length;
       return [
         formatMonthId(m),
         `${days} hari`,
-        String(h),
         String(s),
         String(i),
         String(a),
@@ -688,9 +678,8 @@ export function downloadAnnualAttendancePdf(params: {
       1: { halign: 'center' },
       2: { halign: 'center' },
       3: { halign: 'center' },
-      4: { halign: 'center' },
+      4: { halign: 'center', fontStyle: 'bold' },
       5: { halign: 'center', fontStyle: 'bold' },
-      6: { halign: 'center', fontStyle: 'bold' },
     },
     margin: { left: 14, right: 14 },
   });
@@ -704,35 +693,30 @@ export function downloadAnnualAttendancePdf(params: {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(15, 23, 42);
-  doc.text(`3. Rekapitulasi Kehadiran Per Siswa (${periodLabel})`, 14, y);
+  doc.text(`3. Rekapitulasi Ketidakhadiran Per Siswa (${periodLabel})`, 14, y);
 
   const sortedStudents = [...students].sort((a, b) => a.absenNo - b.absenNo);
   const studentRows = sortedStudents.map((st) => {
     const recs = periodRecords.filter((r) => r.studentId === st.id);
-    const h = recs.filter((r) => r.status === 'hadir').length;
     const sk = recs.filter((r) => r.status === 'sakit').length;
     const iz = recs.filter((r) => r.status === 'izin').length;
     const al = recs.filter((r) => r.status === 'alpha').length;
     const totAbsent = sk + iz + al;
-    const tot = recs.length;
-    const pct = tot > 0 ? `${((h / tot) * 100).toFixed(1)}%` : '—';
     return [
       String(st.absenNo).padStart(2, '0'),
       st.nis,
       st.name,
       st.gender,
-      String(h),
       String(sk),
       String(iz),
       String(al),
       String(totAbsent),
-      pct,
     ];
   });
 
   autoTable(doc, {
     startY: y + 3,
-    head: [['No', 'NIS', 'Nama Siswa', 'L/P', 'H', 'S', 'I', 'A', 'Total Absen', '% Hadir']],
+    head: [['No', 'NIS', 'Nama Siswa', 'L/P', 'S', 'I', 'A', 'Total Absen']],
     body: studentRows,
     theme: 'striped',
     headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontSize: 8 },
@@ -741,15 +725,13 @@ export function downloadAnnualAttendancePdf(params: {
       0: { cellWidth: 9, halign: 'center' },
       1: { cellWidth: 21 },
       3: { cellWidth: 10, halign: 'center' },
-      4: { cellWidth: 10, halign: 'center' },
-      5: { cellWidth: 10, halign: 'center' },
-      6: { cellWidth: 10, halign: 'center' },
-      7: { cellWidth: 10, halign: 'center', fontStyle: 'bold' },
-      8: { cellWidth: 20, halign: 'center', fontStyle: 'bold' },
-      9: { cellWidth: 18, halign: 'right', fontStyle: 'bold' },
+      4: { cellWidth: 12, halign: 'center' },
+      5: { cellWidth: 12, halign: 'center' },
+      6: { cellWidth: 12, halign: 'center', fontStyle: 'bold' },
+      7: { cellWidth: 24, halign: 'center', fontStyle: 'bold' },
     },
     didParseCell(data) {
-      if (data.section === 'body' && data.column.index === 7) {
+      if (data.section === 'body' && data.column.index === 6) {
         const val = Number(data.cell.raw);
         if (val > 0) data.cell.styles.textColor = [185, 28, 28];
       }

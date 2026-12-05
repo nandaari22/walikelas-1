@@ -8,7 +8,6 @@ import {
   FileSpreadsheet,
   FileText,
   TrendingUp,
-  UserCheck,
   UserX,
   Users,
   Wallet,
@@ -28,10 +27,7 @@ import {
   formatRupiah,
   formatShortDateId,
   formatShortMonthId,
-  getMondayOfWeek,
-  getWeekSchoolDays,
   resolveAppUrl,
-  shiftDate,
 } from '../utils/formatters';
 import { AvatarCircle } from './AvatarField';
 
@@ -72,7 +68,6 @@ export function DashboardView({
   onInspectProof,
   onSelectStudent,
 }: DashboardViewProps) {
-  const [hoveredWeekIdx, setHoveredWeekIdx] = useState<number | null>(null);
   const [hoveredMonthIdx, setHoveredMonthIdx] = useState<number | null>(null);
   const [bannerImgFailed, setBannerImgFailed] = useState(false);
   const [showPdfModal, setShowPdfModal] = useState(false);
@@ -129,48 +124,6 @@ export function DashboardView({
     }
     return map;
   }, [attendanceRecords]);
-
-  // 6 weekly buckets ending at latestAttDate's week
-  const weeklyStats = useMemo(() => {
-    const latestMonday = getMondayOfWeek(latestAttDate);
-    const weeks = [];
-    for (let offset = 5; offset >= 0; offset--) {
-      const monday = shiftDate(latestMonday, -offset * 7);
-      const days = getWeekSchoolDays(monday);
-      let hadir = 0;
-      let sakit = 0;
-      let izin = 0;
-      let alpha = 0;
-      for (const d of days) {
-        const dayRecs = attendanceByDate.get(d.date);
-        if (!dayRecs) continue;
-        for (const r of dayRecs) {
-          if (r.status === 'hadir') hadir++;
-          else if (r.status === 'sakit') sakit++;
-          else if (r.status === 'izin') izin++;
-          else if (r.status === 'alpha') alpha++;
-        }
-      }
-      const total = hadir + sakit + izin + alpha;
-      const rate = total > 0 ? Math.round((hadir / total) * 1000) / 10 : 0;
-      const firstDay = days[0];
-      const lastDay = days[days.length - 1];
-      weeks.push({
-        monday,
-        label: `${firstDay.dayNum} ${firstDay.monthShort}`,
-        rangeLabel: `${firstDay.dayNum} ${firstDay.monthShort} – ${lastDay.dayNum} ${lastDay.monthShort}`,
-        hadir,
-        sakit,
-        izin,
-        alpha,
-        total,
-        rate,
-      });
-    }
-    return weeks;
-  }, [attendanceByDate, latestAttDate]);
-
-  const currentWeek = weeklyStats[weeklyStats.length - 1];
 
   const latestDayAbsenceStats = useMemo(() => {
     const recs = attendanceByDate.get(latestAttDate) || [];
@@ -337,8 +290,6 @@ export function DashboardView({
       .slice(0, 6);
   }, [attendanceRecords]);
 
-  const activeWeekInfo =
-    hoveredWeekIdx !== null ? weeklyStats[hoveredWeekIdx] : currentWeek;
   const activeMonthInfo =
     hoveredMonthIdx !== null
       ? monthlyCashSeries[hoveredMonthIdx]
@@ -423,24 +374,8 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* 4-Column KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-slate-600">Kehadiran Minggu Terakhir</p>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
-              <UserCheck className="h-4 w-4" />
-            </span>
-          </div>
-          <p className="mt-2 font-mono text-2xl font-semibold text-slate-900 tabular-nums">
-            {currentWeek ? `${currentWeek.rate}%` : '—'}
-          </p>
-          <p className="mt-1.5 text-xs text-slate-500 tabular-nums">
-            {currentWeek
-              ? `${currentWeek.hadir} / ${currentWeek.total} hadir · ${currentWeek.rangeLabel}`
-              : 'Belum ada data minggu ini'}
-          </p>
-        </div>
+      {/* 3-Column KPI Strip */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
 
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <div className="flex items-center justify-between gap-2">
@@ -515,120 +450,8 @@ export function DashboardView({
         </div>
       </div>
 
-      {/* Dual Analytics Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Weekly Attendance Trend Chart */}
-        <section className="lg:col-span-6 rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col justify-between">
-          <div className="p-6 flex-1 flex flex-col justify-between">
-            <div>
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="flex items-start gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
-                    <CalendarCheck2 className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <h2 className="font-display text-base font-semibold text-slate-900">
-                      Progres Kehadiran 6 Minggu Terakhir
-                    </h2>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      Persentase kehadiran mingguan dan rincian ketidakhadiran kelas
-                    </p>
-                  </div>
-                </div>
-                {activeWeekInfo && (
-                  <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-right">
-                    <p className="text-[11px] font-semibold text-slate-800">
-                      Minggu {activeWeekInfo.rangeLabel}
-                    </p>
-                    <p className="mt-0.5 font-mono text-[11px] text-slate-600 tabular-nums">
-                      Hadir {activeWeekInfo.rate}% · S {activeWeekInfo.sakit} · I {activeWeekInfo.izin} · A {activeWeekInfo.alpha}
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              <div className="mt-6 relative">
-                {/* Subtle horizontal reference gridlines */}
-                <div className="pointer-events-none absolute inset-x-0 top-6 bottom-12 flex flex-col justify-between">
-                  <div className="border-b border-dashed border-slate-200/70" />
-                  <div className="border-b border-dashed border-slate-200/70" />
-                  <div className="border-b border-dashed border-slate-200/70" />
-                </div>
-
-                <div className="relative z-10 grid grid-cols-6 gap-3 items-end h-52 pt-6 border-b border-slate-200 pb-3">
-                  {weeklyStats.map((w, idx) => {
-                    const barHeightPct = Math.max(8, w.rate);
-                    const absenceCount = w.sakit + w.izin + w.alpha;
-                    const isSelected = hoveredWeekIdx === idx;
-                    return (
-                      <button
-                        key={w.monday}
-                        type="button"
-                        onMouseEnter={() => setHoveredWeekIdx(idx)}
-                        onMouseLeave={() => setHoveredWeekIdx(null)}
-                        onFocus={() => setHoveredWeekIdx(idx)}
-                        onClick={() => onNavigate('absences')}
-                        className="group flex h-full flex-col items-center justify-end gap-2 focus:outline-none"
-                      >
-                        <span className="font-mono text-xs font-semibold text-indigo-700 tabular-nums">
-                          {w.rate}%
-                        </span>
-                        <div className="relative flex w-full max-w-[44px] flex-1 items-end rounded-lg bg-slate-100 overflow-hidden border border-slate-200/70">
-                          <div
-                            className={`w-full transition-colors duration-150 ${
-                              isSelected
-                                ? 'bg-indigo-700'
-                                : 'bg-indigo-500 group-hover:bg-indigo-600'
-                            }`}
-                            style={{ height: `${barHeightPct}%` }}
-                          />
-                          {absenceCount > 0 && (
-                            <div
-                              className="absolute top-0 inset-x-0 bg-rose-500"
-                              style={{ height: `${Math.min(18, Math.max(4, 100 - barHeightPct))}%` }}
-                              title={`${absenceCount} ketidakhadiran`}
-                            />
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="grid grid-cols-6 gap-3 pt-2.5 text-center">
-                  {weeklyStats.map((w) => (
-                    <div key={w.monday} className="text-xs font-medium text-slate-600 tabular-nums">
-                      {w.label}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
-              <div className="flex items-center gap-4">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-xs bg-indigo-500" />
-                  Tingkat Kehadiran
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-xs bg-rose-500" />
-                  Porsi Ketidakhadiran
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('absences')}
-                className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:text-indigo-700 whitespace-nowrap"
-              >
-                Lihat Rekap Absensi
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {/* Right: 6-Month Cash Flow Grouped Bar Chart & Expense Breakdown */}
-        <section className="lg:col-span-6 rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col justify-between">
+      {/* 6-Month Cash Flow Grouped Bar Chart & Expense Breakdown */}
+      <section className="rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col justify-between">
           <div className="p-6 flex-1 flex flex-col justify-between">
             <div>
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -776,7 +599,6 @@ export function DashboardView({
             </div>
           </div>
         </section>
-      </div>
 
       {/* Bottom 2-Column Actionable Wali Kelas Panels */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

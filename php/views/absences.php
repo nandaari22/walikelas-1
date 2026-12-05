@@ -86,28 +86,6 @@ usort($nonHadirRecords, static function (array $a, array $b): int {
     return strcmp((string) ($a['studentId'] ?? ''), (string) ($b['studentId'] ?? ''));
 });
 
-// Data untuk mode presensi massal harian
-$dateAttMap = [];
-foreach ($attendanceRecords as $r) {
-    if ((string) $r['date'] === $dateParam) {
-        $dateAttMap[(string) $r['studentId']] = $r;
-    }
-}
-
-$hadirCount = 0; $sakitCount = 0; $izinCount = 0; $alphaCount = 0;
-foreach ($students as $s) {
-    $stRec = $dateAttMap[(string) $s['id']] ?? null;
-    $stStatus = $stRec ? (string) $stRec['status'] : 'hadir';
-    switch ($stStatus) {
-        case 'sakit': $sakitCount++; break;
-        case 'izin':  $izinCount++; break;
-        case 'alpha': $alphaCount++; break;
-        default:      $hadirCount++; break;
-    }
-}
-$totalStudents = count($students);
-$attRate = $totalStudents > 0 ? round(($hadirCount / $totalStudents) * 100, 1) : 0;
-
 // =========================================================================
 // SUB-MENU 2 DATA: REKAP BULANAN
 // =========================================================================
@@ -131,14 +109,13 @@ foreach ($monthRecords as $mr) {
 $monthlyEffectiveDays = count($monthlyEffectiveDaysMap);
 
 $monthlyRows = [];
-$mTotalHadir = 0; $mTotalSakit = 0; $mTotalIzin = 0; $mTotalAlpha = 0;
+$mTotalSakit = 0; $mTotalIzin = 0; $mTotalAlpha = 0;
 foreach ($students as $st) {
     $sid = (string) $st['id'];
-    $hadir = 0; $sakit = 0; $izin = 0; $alpha = 0; $totalRecs = 0;
+    $sakit = 0; $izin = 0; $alpha = 0;
     $latestProofRec = null;
     foreach ($monthRecords as $r) {
         if ((string) $r['studentId'] !== $sid) continue;
-        $totalRecs++;
         switch ((string) $r['status']) {
             case 'sakit':
                 $sakit++;
@@ -155,32 +132,23 @@ foreach ($students as $st) {
             case 'alpha':
                 $alpha++;
                 break;
-            default:
-                $hadir++;
-                break;
         }
     }
     $totalAbsent = $sakit + $izin + $alpha;
-    $rate = $totalRecs > 0 ? ($hadir / $totalRecs) * 100 : null;
-    $mTotalHadir += $hadir;
     $mTotalSakit += $sakit;
     $mTotalIzin += $izin;
     $mTotalAlpha += $alpha;
 
     $monthlyRows[] = [
         'student' => $st,
-        'hadir' => $hadir,
         'sakit' => $sakit,
         'izin' => $izin,
         'alpha' => $alpha,
         'totalAbsent' => $totalAbsent,
-        'rate' => $rate,
         'latestProofRec' => $latestProofRec,
     ];
 }
 $mTotalAbsentAll = $mTotalSakit + $mTotalIzin + $mTotalAlpha;
-$mTotalAll = $mTotalHadir + $mTotalAbsentAll;
-$mOverallRate = $mTotalAll > 0 ? number_format(($mTotalHadir / $mTotalAll) * 100, 1) : '100.0';
 
 $qMonthlyLower = strtolower($recapSearch);
 $filteredMonthlyRows = array_values(array_filter($monthlyRows, static function (array $row) use ($recapFilter, $qMonthlyLower): bool {
@@ -265,7 +233,7 @@ $annualEffectiveDays = count($annualEffDaysMap);
 
 $monthlyBreakdown = [];
 foreach ($activeAnnualMonths as $mStr) {
-    $mDays = []; $mHadir = 0; $mSakit = 0; $mIzin = 0; $mAlpha = 0;
+    $mDays = []; $mSakit = 0; $mIzin = 0; $mAlpha = 0;
     foreach ($periodRecords as $pr) {
         if (!str_starts_with((string) $pr['date'], $mStr)) continue;
         $mDays[(string) $pr['date']] = true;
@@ -273,7 +241,6 @@ foreach ($activeAnnualMonths as $mStr) {
             case 'sakit': $mSakit++; break;
             case 'izin':  $mIzin++; break;
             case 'alpha': $mAlpha++; break;
-            default:      $mHadir++; break;
         }
     }
     [$yPart, $mCode] = explode('-', $mStr);
@@ -282,7 +249,6 @@ foreach ($activeAnnualMonths as $mStr) {
         'shortLabel' => $shortMonthMap[$mCode] ?? $mCode,
         'year' => $yPart,
         'days' => count($mDays),
-        'hadir' => $mHadir,
         'sakit' => $mSakit,
         'izin' => $mIzin,
         'alpha' => $mAlpha,
@@ -291,10 +257,10 @@ foreach ($activeAnnualMonths as $mStr) {
 }
 
 $annualRows = [];
-$aTotalHadir = 0; $aTotalSakit = 0; $aTotalIzin = 0; $aTotalAlpha = 0;
+$aTotalSakit = 0; $aTotalIzin = 0; $aTotalAlpha = 0;
 foreach ($students as $st) {
     $sid = (string) $st['id'];
-    $hadir = 0; $sakit = 0; $izin = 0; $alpha = 0; $totalRecs = 0;
+    $sakit = 0; $izin = 0; $alpha = 0;
     $byMonth = [];
     foreach ($activeAnnualMonths as $mStr) {
         $byMonth[$mStr] = ['sakit' => 0, 'izin' => 0, 'alpha' => 0, 'absent' => 0];
@@ -304,51 +270,43 @@ foreach ($students as $st) {
 
     foreach ($periodRecords as $r) {
         if ((string) $r['studentId'] !== $sid) continue;
-        $totalRecs++;
         $ym = substr((string) $r['date'], 0, 7);
         $stVal = (string) $r['status'];
         if ($stVal === 'hadir') {
-            $hadir++;
-        } else {
-            if ($stVal === 'sakit') $sakit++;
-            elseif ($stVal === 'izin') $izin++;
-            elseif ($stVal === 'alpha') $alpha++;
+            continue;
+        }
+        if ($stVal === 'sakit') $sakit++;
+        elseif ($stVal === 'izin') $izin++;
+        elseif ($stVal === 'alpha') $alpha++;
 
-            if (isset($byMonth[$ym]) && isset($byMonth[$ym][$stVal])) {
-                $byMonth[$ym][$stVal]++;
-                $byMonth[$ym]['absent']++;
-            }
-            if (isset($sem1MonthSet[$ym]) && isset($sem1[$stVal])) {
-                $sem1[$stVal]++;
-            }
-            if (isset($sem2MonthSet[$ym]) && isset($sem2[$stVal])) {
-                $sem2[$stVal]++;
-            }
+        if (isset($byMonth[$ym]) && isset($byMonth[$ym][$stVal])) {
+            $byMonth[$ym][$stVal]++;
+            $byMonth[$ym]['absent']++;
+        }
+        if (isset($sem1MonthSet[$ym]) && isset($sem1[$stVal])) {
+            $sem1[$stVal]++;
+        }
+        if (isset($sem2MonthSet[$ym]) && isset($sem2[$stVal])) {
+            $sem2[$stVal]++;
         }
     }
     $totalAbsent = $sakit + $izin + $alpha;
-    $rate = $totalRecs > 0 ? ($hadir / $totalRecs) * 100 : null;
-    $aTotalHadir += $hadir;
     $aTotalSakit += $sakit;
     $aTotalIzin += $izin;
     $aTotalAlpha += $alpha;
 
     $annualRows[] = [
         'student' => $st,
-        'hadir' => $hadir,
         'sakit' => $sakit,
         'izin' => $izin,
         'alpha' => $alpha,
         'totalAbsent' => $totalAbsent,
-        'rate' => $rate,
         'byMonth' => $byMonth,
         'sem1' => $sem1,
         'sem2' => $sem2,
     ];
 }
 $aTotalAbsentAll = $aTotalSakit + $aTotalIzin + $aTotalAlpha;
-$aTotalAll = $aTotalHadir + $aTotalAbsentAll;
-$aOverallRate = $aTotalAll > 0 ? number_format(($aTotalHadir / $aTotalAll) * 100, 1) : '100.0';
 
 $qAnnualLower = strtolower($annualSearch);
 $filteredAnnualRows = array_values(array_filter($annualRows, static function (array $row) use ($annualFilter, $qAnnualLower): bool {
@@ -622,136 +580,10 @@ $filteredAnnualRows = array_values(array_filter($annualRows, static function (ar
       </div>
     </div>
 
-    <!-- Presensi Harian Seluruh Siswa (Mode Massal Kelas - 24 Siswa) -->
-    <details class="rk-card" style="padding:0;overflow:hidden;margin-top:24px;">
-      <summary style="padding:16px 24px;cursor:pointer;font-size:14px;font-weight:700;color:#1e293b;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;user-select:none;border-bottom:1px solid #e2e8f0;">
-        <span>&#9662; Presensi Harian Seluruh Siswa (Mode Massal Kelas <?= rkEsc($settings['className']) ?> · Tanggal <?= rkEsc(rkFormatDateId($dateParam)) ?>)</span>
-        <span style="font-size:12px;font-weight:500;color:#64748b;">Klik untuk buka/tutup presensi massal</span>
-      </summary>
-
-      <div style="padding:20px 24px;border-bottom:1px solid #f1f5f9;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <span class="rk-badge rk-badge-sky">Absensi Harian Kelas</span>
-          <span class="font-mono text-sky" style="font-size:12.5px;font-weight:700;"><?= rkEsc($dateParam) ?></span>
-        </div>
-
-        <form method="GET" action="index.php" style="display:flex;align-items:center;gap:8px;">
-          <input type="hidden" name="section" value="absences" />
-          <input type="hidden" name="tab" value="laporan" />
-          <label for="abs-date-picker" style="font-size:13px;font-weight:600;color:#334155;">Pilih Tanggal:</label>
-          <input id="abs-date-picker" type="date" name="date" value="<?= rkEsc($dateParam) ?>" onchange="this.form.submit()" class="rk-input font-mono tabular-nums" style="max-width:160px;" />
-        </form>
-      </div>
-
-      <div style="padding:16px 24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;background:#fff;">
-        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center;">
-          <p style="font-size:11px;font-weight:700;color:#64748b;">Kehadiran</p>
-          <p class="font-mono tabular-nums" style="margin-top:4px;font-size:18px;font-weight:700;color:#0369a1;"><?= $attRate ?>%</p>
-          <p style="font-size:11px;color:#64748b;margin-top:2px;"><?= $hadirCount ?> / <?= $totalStudents ?> hadir</p>
-        </div>
-        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center;">
-          <p style="font-size:11px;font-weight:700;color:#0369a1;">Sakit</p>
-          <p class="font-mono tabular-nums" style="margin-top:4px;font-size:18px;font-weight:700;color:#0284c7;"><?= $sakitCount ?></p>
-          <p style="font-size:11px;color:#64748b;margin-top:2px;">Siswa dengan surat</p>
-        </div>
-        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center;">
-          <p style="font-size:11px;font-weight:700;color:#b45309;">Izin</p>
-          <p class="font-mono tabular-nums" style="margin-top:4px;font-size:18px;font-weight:700;color:#d97706;"><?= $izinCount ?></p>
-          <p style="font-size:11px;color:#64748b;margin-top:2px;">Izin keperluan lain</p>
-        </div>
-        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center;">
-          <p style="font-size:11px;font-weight:700;color:#be123c;">Alpha / Mangkir</p>
-          <p class="font-mono tabular-nums" style="margin-top:4px;font-size:18px;font-weight:700;color:#e11d48;"><?= $alphaCount ?></p>
-          <p style="font-size:11px;color:#64748b;margin-top:2px;">Tanpa keterangan</p>
-        </div>
-      </div>
-
-      <div style="padding:14px 24px;border-top:1px solid #f1f5f9;border-bottom:1px solid #f1f5f9;display:flex;justify-content:space-between;align-items:center;background:#fff;">
-        <p style="font-size:13px;font-weight:600;color:#475569;">Daftar 24 Siswa untuk Tanggal <?= rkEsc(rkFormatDateId($dateParam)) ?></p>
-        <button type="button" onclick="setAllAttendance('hadir')" class="rk-btn rk-btn-sm rk-btn-white">Set Semua Hadir</button>
-      </div>
-
-      <form method="POST" action="index.php?section=absences&amp;tab=laporan&amp;date=<?= rkEsc($dateParam) ?>" enctype="multipart/form-data" class="rk-stack" style="padding:24px;">
-        <?= rkCsrfInput() ?>
-        <input type="hidden" name="action" value="save_attendance" />
-        <input type="hidden" name="date" value="<?= rkEsc($dateParam) ?>" />
-
-        <div style="overflow-x:auto;">
-          <table style="width:100%;border-collapse:collapse;font-size:13.5px;">
-            <thead>
-              <tr style="border-bottom:2px solid #e2e8f0;text-align:left;color:#475569;font-size:12px;">
-                <th style="padding:10px 12px;width:60px;">No</th>
-                <th style="padding:10px 12px;">Nama Siswa &amp; NIS</th>
-                <th style="padding:10px 12px;width:240px;">Status Kehadiran</th>
-                <th style="padding:10px 12px;width:220px;">Keterangan / Alasan</th>
-                <th style="padding:10px 12px;width:160px;">Bukti Surat</th>
-              </tr>
-            </thead>
-            <tbody>
-              <?php foreach ($students as $idx => $st):
-                $sid = (string) $st['id'];
-                $rec = $dateAttMap[$sid] ?? null;
-                $status = $rec ? (string) $rec['status'] : 'hadir';
-                $reason = $rec ? (string) ($rec['reason'] ?? '') : '';
-                $proofUrl = $rec ? (string) ($rec['proofUrl'] ?? '') : '';
-              ?>
-                <tr style="border-bottom:1px solid #f1f5f9;background:<?= $idx % 2 === 0 ? '#fff' : '#fafafa' ?>;">
-                  <td style="padding:12px;" class="font-mono tabular-nums font-bold">
-                    <?= str_pad((string) $st['absenNo'], 2, '0', STR_PAD_LEFT) ?>
-                  </td>
-                  <td style="padding:12px;">
-                    <div style="display:flex;align-items:center;gap:10px;">
-                      <?= rkRenderAvatar((string) $st['name'], $st['avatarUrl'] ?? null, 'sm') ?>
-                      <div>
-                        <p style="font-weight:600;color:#0f172a;"><?= rkEsc($st['name']) ?></p>
-                        <p class="font-mono tabular-nums" style="font-size:11.5px;color:#64748b;">NIS: <?= rkEsc($st['nis']) ?></p>
-                      </div>
-                    </div>
-                  </td>
-                  <td style="padding:12px;">
-                    <div style="display:flex;gap:6px;">
-                      <?php foreach (['hadir' => 'H', 'sakit' => 'S', 'izin' => 'I', 'alpha' => 'A'] as $val => $lbl):
-                        $isChecked = $status === $val;
-                        $toneBg = $isChecked ? ($val === 'hadir' ? '#0284c7' : ($val === 'sakit' ? '#0284c7' : ($val === 'izin' ? '#d97706' : '#e11d48'))) : '#f1f5f9';
-                        $toneColor = $isChecked ? '#fff' : '#475569';
-                      ?>
-                        <label style="flex:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:6px 0;border-radius:6px;font-size:12px;font-weight:700;background:<?= $toneBg ?>;color:<?= $toneColor ?>;border:1px solid <?= $isChecked ? 'transparent' : '#cbd5e1' ?>;">
-                          <input type="radio" name="att[<?= rkEsc($sid) ?>][status]" value="<?= $val ?>" <?= $isChecked ? 'checked' : '' ?> style="display:none;" onchange="updateAttendanceRadioStyle(this)" />
-                          <?= $lbl ?>
-                        </label>
-                      <?php endforeach; ?>
-                    </div>
-                  </td>
-                  <td style="padding:12px;">
-                    <input type="text" name="att[<?= rkEsc($sid) ?>][reason]" value="<?= rkEsc($reason) ?>" placeholder="Alasan (opsional)..." class="rk-input" style="font-size:12.5px;padding:6px 10px;" />
-                  </td>
-                  <td style="padding:12px;">
-                    <?php if ($proofUrl !== '' && $rec): ?>
-                      <div style="display:flex;flex-direction:column;gap:4px;">
-                        <button type="button" onclick="openProofModal('<?= rkEsc($rec['id']) ?>')" class="rk-btn rk-btn-sm rk-btn-white" style="font-size:11px;color:#1d4ed8;">Lihat Bukti</button>
-                        <input type="file" name="proof_<?= rkEsc($sid) ?>" accept="image/*,application/pdf" style="font-size:10px;max-width:140px;" />
-                      </div>
-                    <?php else: ?>
-                      <input type="file" name="proof_<?= rkEsc($sid) ?>" accept="image/*,application/pdf" style="font-size:11px;max-width:140px;" />
-                    <?php endif; ?>
-                  </td>
-                </tr>
-              <?php endforeach; ?>
-            </tbody>
-          </table>
-        </div>
-
-        <div style="display:flex;justify-content:flex-end;gap:12px;padding-top:12px;border-top:1px solid #f1f5f9;">
-          <button type="submit" class="rk-btn rk-btn-primary" style="padding:12px 24px;">Simpan Presensi Tanggal <?= rkEsc($dateParam) ?></button>
-        </div>
-      </form>
-    </details>
-
   <?php elseif ($activeSubMenu === 'rekap_bulanan'): ?>
     <!-- Sub-menu 2: Rekap Bulanan -->
-    <div class="rk-grid-5">
+    <div class="rk-grid-4">
       <div class="rk-card"><div class="rk-kpi"><p class="rk-kpi-title">Hari Efektif Tercatat</p><p class="rk-kpi-value tabular-nums"><?= $monthlyEffectiveDays ?> <span style="font-size:12px;font-weight:500;color:#64748b;">hari</span></p></div></div>
-      <div class="rk-card"><div class="rk-kpi"><p class="rk-kpi-title text-emerald">Persentase Kehadiran</p><p class="rk-kpi-value text-emerald tabular-nums"><?= rkEsc($mOverallRate) ?>%</p></div></div>
       <div class="rk-card"><div class="rk-kpi"><p class="rk-kpi-title text-sky">Total Sakit</p><p class="rk-kpi-value text-sky tabular-nums"><?= $mTotalSakit ?></p></div></div>
       <div class="rk-card"><div class="rk-kpi"><p class="rk-kpi-title text-amber">Total Izin</p><p class="rk-kpi-value text-amber tabular-nums"><?= $mTotalIzin ?></p></div></div>
       <div class="rk-card"><div class="rk-kpi"><p class="rk-kpi-title text-rose">Total Alpha</p><p class="rk-kpi-value text-rose tabular-nums"><?= $mTotalAlpha ?></p></div></div>
@@ -787,17 +619,15 @@ $filteredAnnualRows = array_values(array_filter($annualRows, static function (ar
             <tr>
               <th style="width:48px;">No</th>
               <th style="min-width:220px;">Nama Siswa</th>
-              <th style="text-align:center;" class="text-emerald">Hadir</th>
               <th style="text-align:center;" class="text-sky">Sakit</th>
               <th style="text-align:center;" class="text-amber">Izin</th>
               <th style="text-align:center;" class="text-rose">Alpha</th>
-              <th style="text-align:center;">% Hadir</th>
               <th style="min-width:185px;">Keterangan</th>
             </tr>
           </thead>
           <tbody>
             <?php if (count($filteredMonthlyRows) === 0): ?>
-              <tr><td colspan="8" style="text-align:center;padding:36px;color:#64748b;">Tidak ada siswa yang sesuai dengan filter pada bulan ini.</td></tr>
+              <tr><td colspan="6" style="text-align:center;padding:36px;color:#64748b;">Tidak ada siswa yang sesuai dengan filter pada bulan ini.</td></tr>
             <?php else: ?>
               <?php foreach ($filteredMonthlyRows as $row): $st = $row['student']; ?>
                 <tr style="<?= $row['alpha'] > 0 ? 'background:rgba(255,241,242,0.3);' : '' ?>">
@@ -811,15 +641,13 @@ $filteredAnnualRows = array_values(array_filter($annualRows, static function (ar
                       </div>
                     </div>
                   </td>
-                  <td style="text-align:center;" class="font-mono tabular-nums text-emerald"><strong><?= $row['hadir'] ?></strong></td>
                   <td style="text-align:center;<?= $row['sakit'] > 0 ? 'color:#0369a1;font-weight:700;' : 'color:#94a3b8;' ?>" class="font-mono tabular-nums"><?= $row['sakit'] ?></td>
                   <td style="text-align:center;<?= $row['izin'] > 0 ? 'color:#b45309;font-weight:700;' : 'color:#94a3b8;' ?>" class="font-mono tabular-nums"><?= $row['izin'] ?></td>
                   <td style="text-align:center;<?= $row['alpha'] > 0 ? 'color:#be123c;font-weight:700;' : 'color:#94a3b8;' ?>" class="font-mono tabular-nums"><?= $row['alpha'] ?></td>
-                  <td style="text-align:center;" class="font-mono tabular-nums"><strong><?= $row['rate'] !== null ? round($row['rate']) . '%' : '—' ?></strong></td>
                   <td style="font-size:12px;">
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                       <?php if ($row['totalAbsent'] === 0): ?>
-                        <span class="text-emerald" style="font-weight:600;">Hadir Penuh</span>
+                        <span class="text-emerald" style="font-weight:600;">Nihil Absen</span>
                       <?php else: ?>
                         <span class="tabular-nums <?= $row['alpha'] > 0 ? 'text-rose' : '' ?>" style="font-weight:600;"><?= $row['totalAbsent'] ?>x tidak masuk</span>
                       <?php endif; ?>
@@ -835,11 +663,9 @@ $filteredAnnualRows = array_values(array_filter($annualRows, static function (ar
           <tfoot>
             <tr>
               <td colspan="2">Total Keseluruhan (<?= count($students) ?> Siswa)</td>
-              <td style="text-align:center;" class="font-mono tabular-nums text-emerald"><?= $mTotalHadir ?></td>
               <td style="text-align:center;" class="font-mono tabular-nums text-sky"><?= $mTotalSakit ?></td>
               <td style="text-align:center;" class="font-mono tabular-nums text-amber"><?= $mTotalIzin ?></td>
               <td style="text-align:center;" class="font-mono tabular-nums text-rose"><?= $mTotalAlpha ?></td>
-              <td style="text-align:center;" class="font-mono tabular-nums text-emerald"><?= rkEsc($mOverallRate) ?>%</td>
               <td class="font-mono tabular-nums"><?= $mTotalAbsentAll ?> total ketidakhadiran</td>
             </tr>
           </tfoot>
@@ -849,9 +675,8 @@ $filteredAnnualRows = array_values(array_filter($annualRows, static function (ar
 
   <?php else: ?>
     <!-- Sub-menu 3: Rekap Tahunan (Semester 1: Juli–Desember & Semester 2: Januari–Juni) -->
-    <div class="rk-grid-5">
+    <div class="rk-grid-4">
       <div class="rk-card"><div class="rk-kpi"><p class="rk-kpi-title">Hari Efektif Tercatat</p><p class="rk-kpi-value tabular-nums"><?= $annualEffectiveDays ?> <span style="font-size:12px;font-weight:500;color:#64748b;">hari</span></p></div></div>
-      <div class="rk-card"><div class="rk-kpi"><p class="rk-kpi-title text-emerald">Rata-rata Kehadiran</p><p class="rk-kpi-value text-emerald tabular-nums"><?= rkEsc($aOverallRate) ?>%</p></div></div>
       <div class="rk-card"><div class="rk-kpi"><p class="rk-kpi-title text-sky">Total Sakit</p><p class="rk-kpi-value text-sky tabular-nums"><?= $aTotalSakit ?></p></div></div>
       <div class="rk-card"><div class="rk-kpi"><p class="rk-kpi-title text-amber">Total Izin</p><p class="rk-kpi-value text-amber tabular-nums"><?= $aTotalIzin ?></p></div></div>
       <div class="rk-card"><div class="rk-kpi"><p class="rk-kpi-title text-rose">Total Alpha</p><p class="rk-kpi-value text-rose tabular-nums"><?= $aTotalAlpha ?></p></div></div>
@@ -932,16 +757,15 @@ $filteredAnnualRows = array_values(array_filter($annualRows, static function (ar
                   <th style="text-align:center;min-width:64px;"><?= rkEsc($mb['shortLabel']) ?></th>
                 <?php endforeach; ?>
               <?php endif; ?>
-              <th style="text-align:center;" class="text-emerald">Hadir</th>
               <th style="text-align:center;" class="text-sky">S</th>
               <th style="text-align:center;" class="text-amber">I</th>
               <th style="text-align:center;" class="text-rose">A</th>
-              <th style="text-align:center;">% Hadir</th>
+              <th style="text-align:center;">Total Absen</th>
             </tr>
           </thead>
           <tbody>
             <?php if (count($filteredAnnualRows) === 0): ?>
-              <tr><td colspan="<?= ($annualPeriod === 'tahunan' ? 9 : 7 + count($monthlyBreakdown)) ?>" style="text-align:center;padding:36px;color:#64748b;">Tidak ada siswa yang sesuai dengan filter periode ini.</td></tr>
+              <tr><td colspan="<?= ($annualPeriod === 'tahunan' ? 8 : 6 + count($monthlyBreakdown)) ?>" style="text-align:center;padding:36px;color:#64748b;">Tidak ada siswa yang sesuai dengan filter periode ini.</td></tr>
             <?php else: ?>
               <?php foreach ($filteredAnnualRows as $row): $st = $row['student']; ?>
                 <tr style="<?= $row['alpha'] > 0 ? 'background:rgba(255,241,242,0.28);' : '' ?>">
@@ -971,11 +795,10 @@ $filteredAnnualRows = array_values(array_filter($annualRows, static function (ar
                       </td>
                     <?php endforeach; ?>
                   <?php endif; ?>
-                  <td style="text-align:center;" class="font-mono tabular-nums text-emerald"><strong><?= $row['hadir'] ?></strong></td>
                   <td style="text-align:center;<?= $row['sakit'] > 0 ? 'color:#0369a1;font-weight:700;' : 'color:#94a3b8;' ?>" class="font-mono tabular-nums"><?= $row['sakit'] ?></td>
                   <td style="text-align:center;<?= $row['izin'] > 0 ? 'color:#b45309;font-weight:700;' : 'color:#94a3b8;' ?>" class="font-mono tabular-nums"><?= $row['izin'] ?></td>
                   <td style="text-align:center;<?= $row['alpha'] > 0 ? 'color:#be123c;font-weight:700;' : 'color:#94a3b8;' ?>" class="font-mono tabular-nums"><?= $row['alpha'] ?></td>
-                  <td style="text-align:center;" class="font-mono tabular-nums"><strong><?= $row['rate'] !== null ? round($row['rate']) . '%' : '—' ?></strong></td>
+                  <td style="text-align:center;<?= $row['totalAbsent'] > 0 ? ($row['alpha'] > 0 ? 'color:#be123c;font-weight:700;' : 'color:#0f172a;font-weight:700;') : 'color:#94a3b8;' ?>" class="font-mono tabular-nums"><?= $row['totalAbsent'] > 0 ? $row['totalAbsent'] . 'x' : '0' ?></td>
                 </tr>
               <?php endforeach; ?>
             <?php endif; ?>
@@ -983,11 +806,10 @@ $filteredAnnualRows = array_values(array_filter($annualRows, static function (ar
           <tfoot>
             <tr>
               <td colspan="<?= ($annualPeriod === 'tahunan' ? 4 : 2 + count($monthlyBreakdown)) ?>">Total Keseluruhan (<?= count($students) ?> Siswa)</td>
-              <td style="text-align:center;" class="font-mono tabular-nums text-emerald"><?= $aTotalHadir ?></td>
               <td style="text-align:center;" class="font-mono tabular-nums text-sky"><?= $aTotalSakit ?></td>
               <td style="text-align:center;" class="font-mono tabular-nums text-amber"><?= $aTotalIzin ?></td>
               <td style="text-align:center;" class="font-mono tabular-nums text-rose"><?= $aTotalAlpha ?></td>
-              <td style="text-align:center;" class="font-mono tabular-nums text-emerald"><?= rkEsc($aOverallRate) ?>%</td>
+              <td style="text-align:center;" class="font-mono tabular-nums"><?= $aTotalAbsentAll ?>x</td>
             </tr>
           </tfoot>
         </table>
@@ -1032,34 +854,6 @@ function onAbsenceTypeChange(radio) {
       badge.style.color = '#e11d48';
     }
   }
-}
-
-function setAllAttendance(status) {
-  var radios = document.querySelectorAll('input[type="radio"][value="' + status + '"]');
-  radios.forEach(function(r) {
-    r.checked = true;
-    updateAttendanceRadioStyle(r);
-  });
-}
-
-function updateAttendanceRadioStyle(radio) {
-  var row = radio.closest('tr');
-  if (!row) return;
-  var radiosInRow = row.querySelectorAll('input[type="radio"]');
-  radiosInRow.forEach(function(r) {
-    var lbl = r.closest('label');
-    if (!lbl) return;
-    if (r.checked) {
-      var val = r.value;
-      lbl.style.background = (val === 'hadir' || val === 'sakit') ? '#0284c7' : (val === 'izin' ? '#d97706' : '#e11d48');
-      lbl.style.color = '#fff';
-      lbl.style.borderColor = 'transparent';
-    } else {
-      lbl.style.background = '#f1f5f9';
-      lbl.style.color = '#475569';
-      lbl.style.borderColor = '#cbd5e1';
-    }
-  });
 }
 </script>
 

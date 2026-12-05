@@ -32,46 +32,6 @@ $attMonth = substr($latestAttDate, 0, 7);
 $cashMonth = $latestCashDate !== '' ? substr($latestCashDate, 0, 7) : '';
 $activeMonth = ($cashMonth !== '' && $cashMonth > $attMonth) ? $cashMonth : $attMonth;
 
-// 6 weekly attendance stats
-$latestMonday = rkGetMondayOfWeek($latestAttDate);
-$weeklyStats = [];
-for ($offset = 5; $offset >= 0; $offset--) {
-    $monday = rkShiftDate($latestMonday, -$offset * 7);
-    $days = rkGetWeekSchoolDays($monday);
-    $dateSet = [];
-    foreach ($days as $d) {
-        $dateSet[$d['date']] = true;
-    }
-    $hadir = 0; $sakit = 0; $izin = 0; $alpha = 0; $total = 0;
-    foreach ($attendanceRecords as $r) {
-        if (!isset($dateSet[$r['date']])) {
-            continue;
-        }
-        $total++;
-        switch ($r['status']) {
-            case 'hadir': $hadir++; break;
-            case 'sakit': $sakit++; break;
-            case 'izin':  $izin++; break;
-            case 'alpha': $alpha++; break;
-        }
-    }
-    $rate = $total > 0 ? round(($hadir / $total) * 100, 1) : 0;
-    $firstDay = $days[0];
-    $lastDay = $days[count($days) - 1];
-    $weeklyStats[] = [
-        'monday' => $monday,
-        'label' => $firstDay['dayNum'] . ' ' . $firstDay['monthShort'],
-        'rangeLabel' => $firstDay['dayNum'] . ' ' . $firstDay['monthShort'] . ' – ' . $lastDay['dayNum'] . ' ' . $lastDay['monthShort'],
-        'hadir' => $hadir,
-        'sakit' => $sakit,
-        'izin' => $izin,
-        'alpha' => $alpha,
-        'total' => $total,
-        'rate' => $rate,
-    ];
-}
-$currentWeek = $weeklyStats[count($weeklyStats) - 1] ?? null;
-
 $latestDayAbsences = array_values(array_filter($attendanceRecords, static function (array $r) use ($latestAttDate): bool {
     return $r['date'] === $latestAttDate && $r['status'] !== 'hadir';
 }));
@@ -236,21 +196,8 @@ $recentAbsences = array_slice($recentAbsences, 0, 6);
     </div>
   </section>
 
-  <!-- 4-Column KPI Strip -->
-  <div class="rk-grid-4">
-    <div class="rk-card">
-      <div class="rk-card-bar bar-sky"></div>
-      <div class="rk-kpi">
-        <div class="rk-kpi-head">
-          <span class="rk-kpi-title">Kehadiran Minggu Terakhir</span>
-          <span class="rk-kpi-icon" style="background:#e0f2fe;color:#0369a1;font-weight:700;">%</span>
-        </div>
-        <p class="rk-kpi-value text-sky tabular-nums"><?= $currentWeek ? rkEsc($currentWeek['rate'] . '%') : '—' ?></p>
-        <p class="rk-kpi-sub tabular-nums">
-          <?= $currentWeek ? rkEsc("{$currentWeek['hadir']} / {$currentWeek['total']} hadir · {$currentWeek['rangeLabel']}") : 'Belum ada data' ?>
-        </p>
-      </div>
-    </div>
+  <!-- 3-Column KPI Strip -->
+  <div class="rk-grid-3">
 
     <div class="rk-card">
       <div class="rk-card-bar bar-rose"></div>
@@ -299,64 +246,8 @@ $recentAbsences = array_slice($recentAbsences, 0, 6);
     </div>
   </div>
 
-  <!-- Dual Analytics Charts -->
-  <div class="rk-grid-2">
-    <!-- Weekly Attendance Chart -->
-    <section class="rk-card">
-      <div class="rk-card-bar bar-multi-sky"></div>
-      <div style="padding:24px;">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;">
-          <div>
-            <h2 class="font-display" style="font-size:16px;font-weight:700;">Progres Kehadiran 6 Minggu Terakhir</h2>
-            <p style="margin-top:2px;font-size:12px;color:#64748b;">Persentase kehadiran mingguan dan rincian ketidakhadiran kelas</p>
-          </div>
-          <?php if ($currentWeek): ?>
-            <div style="border-radius:8px;border:1px solid #bae6fd;background:#f0f9ff;padding:6px 12px;text-align:right;">
-              <p style="font-size:11px;font-weight:700;color:#0c4a6e;">Minggu <?= rkEsc($currentWeek['rangeLabel']) ?></p>
-              <p class="font-mono tabular-nums" style="font-size:11px;color:#075985;">
-                Hadir <?= rkEsc((string) $currentWeek['rate']) ?>% · S <?= $currentWeek['sakit'] ?> · I <?= $currentWeek['izin'] ?> · A <?= $currentWeek['alpha'] ?>
-              </p>
-            </div>
-          <?php endif; ?>
-        </div>
-
-        <div class="rk-chart-area">
-          <div class="rk-bar-grid">
-            <?php foreach ($weeklyStats as $w):
-              $barPct = max(8, (float) $w['rate']);
-              $absCount = $w['sakit'] + $w['izin'] + $w['alpha'];
-              $absPct = min(18, max(4, 100 - $barPct));
-            ?>
-              <a href="index.php?section=absences" class="rk-bar-col" title="Minggu <?= rkEsc($w['rangeLabel']) ?>: Hadir <?= rkEsc((string) $w['rate']) ?>% (Sakit <?= $w['sakit'] ?>, Izin <?= $w['izin'] ?>, Alpha <?= $w['alpha'] ?>)">
-                <span class="font-mono tabular-nums" style="font-size:11.5px;font-weight:700;color:#4338ca;"><?= rkEsc((string) $w['rate']) ?>%</span>
-                <div class="rk-bar-track">
-                  <div class="rk-bar-fill" style="height:<?= rkEsc((string) $barPct) ?>%;"></div>
-                  <?php if ($absCount > 0): ?>
-                    <div class="rk-bar-abs" style="height:<?= rkEsc((string) $absPct) ?>%;"></div>
-                  <?php endif; ?>
-                </div>
-              </a>
-            <?php endforeach; ?>
-          </div>
-          <div class="rk-bar-labels">
-            <?php foreach ($weeklyStats as $w): ?>
-              <div class="tabular-nums"><?= rkEsc($w['label']) ?></div>
-            <?php endforeach; ?>
-          </div>
-        </div>
-
-        <div style="margin-top:16px;padding-top:12px;border-top:1px solid #f1f5f9;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#64748b;">
-          <div style="display:flex;gap:14px;">
-            <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#3b82f6;margin-right:4px;"></span>Kehadiran</span>
-            <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#f43f5e;margin-right:4px;"></span>Ketidakhadiran</span>
-          </div>
-          <a href="index.php?section=absences" style="font-weight:600;color:#4f46e5;">Lihat Rekap Absensi &rarr;</a>
-        </div>
-      </div>
-    </section>
-
-    <!-- 6-Month Cash Flow Chart -->
-    <section class="rk-card">
+  <!-- 6-Month Cash Flow Chart -->
+  <section class="rk-card">
       <div class="rk-card-bar bar-multi-cash"></div>
       <div style="padding:24px;">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;">
@@ -422,7 +313,6 @@ $recentAbsences = array_slice($recentAbsences, 0, 6);
         </div>
       </div>
     </section>
-  </div>
 
   <!-- Bottom 2-Column Panels -->
   <div class="rk-grid-2">

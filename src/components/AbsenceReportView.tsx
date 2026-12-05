@@ -293,7 +293,6 @@ export function AbsenceReportView({
         totalIzin: 0,
         totalAlpha: 0,
         totalAbsentAll: 0,
-        overallRate: '100.0',
       };
     }
     const daySet = new Set<string>();
@@ -310,21 +309,18 @@ export function AbsenceReportView({
     }
     const effectiveDays = daySet.size;
 
-    let totalHadir = 0;
     let totalSakit = 0;
     let totalIzin = 0;
     let totalAlpha = 0;
 
     const rows = sortedStudents.map((student) => {
       const recs = byStudent.get(student.id) || [];
-      let hadir = 0;
       let sakit = 0;
       let izin = 0;
       let alpha = 0;
       let latestProofRec: AttendanceRecord | undefined;
       for (const r of recs) {
-        if (r.status === 'hadir') hadir++;
-        else if (r.status === 'sakit') sakit++;
+        if (r.status === 'sakit') sakit++;
         else if (r.status === 'izin') izin++;
         else if (r.status === 'alpha') alpha++;
         if (
@@ -335,41 +331,31 @@ export function AbsenceReportView({
           latestProofRec = r;
         }
       }
-      totalHadir += hadir;
       totalSakit += sakit;
       totalIzin += izin;
       totalAlpha += alpha;
 
-      const totalRecords = recs.length;
-      const attendanceRate = totalRecords > 0 ? (hadir / totalRecords) * 100 : null;
       const totalAbsent = sakit + izin + alpha;
 
       return {
         student,
-        hadir,
         sakit,
         izin,
         alpha,
         totalAbsent,
-        totalRecords,
-        attendanceRate,
         latestProofRec,
       };
     });
 
     const totalAbsentAll = totalSakit + totalIzin + totalAlpha;
-    const totalAll = totalHadir + totalAbsentAll;
-    const overallRate = totalAll > 0 ? ((totalHadir / totalAll) * 100).toFixed(1) : '100.0';
 
     return {
       effectiveDays,
       rows,
-      totalHadir,
       totalSakit,
       totalIzin,
       totalAlpha,
       totalAbsentAll,
-      overallRate,
     };
   }, [activeSubMenu, attendanceRecords, sortedStudents, recapMonth]);
 
@@ -424,14 +410,12 @@ export function AbsenceReportView({
         effectiveDays: 0,
         monthlyBreakdown: [],
         rows: [],
-        totalHadir: 0,
         totalSakit: 0,
         totalIzin: 0,
         totalAlpha: 0,
         totalAbsentAll: 0,
         sem1TotalAbsent: 0,
         sem2TotalAbsent: 0,
-        overallRate: '100.0',
       };
     }
     const activeMonthSet = new Set(activeAnnualMonths);
@@ -441,10 +425,10 @@ export function AbsenceReportView({
     const periodDays = new Set<string>();
     const monthBuckets = new Map<
       string,
-      { days: Set<string>; hadir: number; sakit: number; izin: number; alpha: number }
+      { days: Set<string>; sakit: number; izin: number; alpha: number }
     >();
     for (const m of activeAnnualMonths) {
-      monthBuckets.set(m, { days: new Set(), hadir: 0, sakit: 0, izin: 0, alpha: 0 });
+      monthBuckets.set(m, { days: new Set(), sakit: 0, izin: 0, alpha: 0 });
     }
 
     const byStudent = new Map<string, AttendanceRecord[]>();
@@ -455,8 +439,7 @@ export function AbsenceReportView({
       const mb = monthBuckets.get(m);
       if (mb) {
         mb.days.add(r.date);
-        if (r.status === 'hadir') mb.hadir++;
-        else if (r.status === 'sakit') mb.sakit++;
+        if (r.status === 'sakit') mb.sakit++;
         else if (r.status === 'izin') mb.izin++;
         else if (r.status === 'alpha') mb.alpha++;
       }
@@ -478,7 +461,6 @@ export function AbsenceReportView({
         shortLabel: SHORT_MONTH_LABELS[monthCode] || monthCode,
         year,
         days: mb.days.size,
-        hadir: mb.hadir,
         sakit: mb.sakit,
         izin: mb.izin,
         alpha: mb.alpha,
@@ -486,7 +468,6 @@ export function AbsenceReportView({
       };
     });
 
-    let totalHadir = 0;
     let totalSakit = 0;
     let totalIzin = 0;
     let totalAlpha = 0;
@@ -495,7 +476,6 @@ export function AbsenceReportView({
 
     const rows = sortedStudents.map((student) => {
       const recs = byStudent.get(student.id) || [];
-      let hadir = 0;
       let sakit = 0;
       let izin = 0;
       let alpha = 0;
@@ -509,9 +489,7 @@ export function AbsenceReportView({
       for (const r of recs) {
         const m = r.date.slice(0, 7);
         const cell = byMonth[m];
-        if (r.status === 'hadir') {
-          hadir++;
-        } else if (r.status === 'sakit') {
+        if (r.status === 'sakit') {
           sakit++;
           if (cell) {
             cell.sakit++;
@@ -553,24 +531,18 @@ export function AbsenceReportView({
         }
       }
 
-      totalHadir += hadir;
       totalSakit += sakit;
       totalIzin += izin;
       totalAlpha += alpha;
 
       const totalAbsent = sakit + izin + alpha;
-      const totalRecords = recs.length;
-      const attendanceRate = totalRecords > 0 ? (hadir / totalRecords) * 100 : null;
 
       return {
         student,
-        hadir,
         sakit,
         izin,
         alpha,
         totalAbsent,
-        totalRecords,
-        attendanceRate,
         byMonth,
         sem1,
         sem2,
@@ -578,21 +550,17 @@ export function AbsenceReportView({
     });
 
     const totalAbsentAll = totalSakit + totalIzin + totalAlpha;
-    const totalAll = totalHadir + totalAbsentAll;
-    const overallRate = totalAll > 0 ? ((totalHadir / totalAll) * 100).toFixed(1) : '100.0';
 
     return {
       effectiveDays,
       monthlyBreakdown,
       rows,
-      totalHadir,
       totalSakit,
       totalIzin,
       totalAlpha,
       totalAbsentAll,
       sem1TotalAbsent,
       sem2TotalAbsent,
-      overallRate,
     };
   }, [activeSubMenu, attendanceRecords, sortedStudents, activeAnnualMonths, semester1Months, semester2Months]);
 
@@ -1331,18 +1299,12 @@ export function AbsenceReportView({
         /* Sub-menu: Rekap Bulanan */
         <div className="space-y-4">
           {/* KPI Summary Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs font-medium text-slate-500">Hari Efektif Tercatat</p>
               <p className="mt-1 font-display text-2xl font-bold text-slate-900 tabular-nums">
                 {monthlyRecapData.effectiveDays}
                 <span className="ml-1 text-xs font-medium text-slate-500">hari</span>
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <p className="text-xs font-medium text-slate-500">Persentase Kehadiran</p>
-              <p className="mt-1 font-display text-2xl font-bold text-emerald-700 tabular-nums">
-                {monthlyRecapData.overallRate}%
               </p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4">
@@ -1357,7 +1319,7 @@ export function AbsenceReportView({
                 {monthlyRecapData.totalIzin}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 col-span-2 sm:col-span-1">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs font-medium text-slate-500">Total Alpha</p>
               <p className="mt-1 font-display text-2xl font-bold text-rose-700 tabular-nums">
                 {monthlyRecapData.totalAlpha}
@@ -1459,11 +1421,9 @@ export function AbsenceReportView({
                   <tr>
                     <th className="px-4 py-3 w-12">No</th>
                     <th className="px-4 py-3 min-w-[220px]">Nama Siswa</th>
-                    <th className="px-4 py-3 text-center text-emerald-700 font-semibold">Hadir</th>
                     <th className="px-4 py-3 text-center text-sky-700 font-semibold">Sakit</th>
                     <th className="px-4 py-3 text-center text-amber-700 font-semibold">Izin</th>
                     <th className="px-4 py-3 text-center text-rose-700 font-semibold">Alpha</th>
-                    <th className="px-4 py-3 text-center font-semibold text-slate-700">% Hadir</th>
                     <th className="px-5 py-3 min-w-[185px]">Keterangan</th>
                   </tr>
                 </thead>
@@ -1471,7 +1431,7 @@ export function AbsenceReportView({
                   {filteredRecapRows.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={8}
+                        colSpan={6}
                         className="px-6 py-10 text-center text-sm text-slate-500"
                       >
                         Tidak ada siswa yang sesuai dengan filter atau pencarian pada bulan ini.
@@ -1481,12 +1441,10 @@ export function AbsenceReportView({
                     visibleRecapRows.map(
                       ({
                         student,
-                        hadir,
                         sakit,
                         izin,
                         alpha,
                         totalAbsent,
-                        attendanceRate,
                         latestProofRec,
                       }) => (
                         <tr
@@ -1522,9 +1480,6 @@ export function AbsenceReportView({
                               </div>
                             </div>
                           </td>
-                          <td className="px-4 py-3 text-center font-mono text-xs font-semibold text-emerald-700 tabular-nums">
-                            {hadir}
-                          </td>
                           <td
                             className={`px-4 py-3 text-center font-mono text-xs font-semibold tabular-nums ${
                               sakit > 0 ? 'text-sky-700' : 'text-slate-400'
@@ -1546,14 +1501,11 @@ export function AbsenceReportView({
                           >
                             {alpha}
                           </td>
-                          <td className="px-4 py-3 text-center font-mono text-xs font-semibold text-slate-700 tabular-nums">
-                            {attendanceRate !== null ? `${attendanceRate.toFixed(0)}%` : '—'}
-                          </td>
                           <td className="px-5 py-3 text-xs">
                             <div className="flex items-center justify-between gap-2">
                               {totalAbsent === 0 ? (
                                 <span className="font-medium text-emerald-700">
-                                  Hadir Penuh
+                                  Nihil Absen
                                 </span>
                               ) : (
                                 <span
@@ -1586,9 +1538,6 @@ export function AbsenceReportView({
                     <td colSpan={2} className="px-4 py-3">
                       Total Keseluruhan ({monthlyRecapData.rows.length} Siswa)
                     </td>
-                    <td className="px-4 py-3 text-center font-mono text-emerald-700 tabular-nums">
-                      {monthlyRecapData.totalHadir}
-                    </td>
                     <td className="px-4 py-3 text-center font-mono text-sky-700 tabular-nums">
                       {monthlyRecapData.totalSakit}
                     </td>
@@ -1597,9 +1546,6 @@ export function AbsenceReportView({
                     </td>
                     <td className="px-4 py-3 text-center font-mono text-red-700 tabular-nums">
                       {monthlyRecapData.totalAlpha}
-                    </td>
-                    <td className="px-4 py-3 text-center font-mono text-emerald-700 tabular-nums">
-                      {monthlyRecapData.overallRate}%
                     </td>
                     <td className="px-5 py-3 font-mono text-slate-700 tabular-nums">
                       {monthlyRecapData.totalAbsentAll} total ketidakhadiran
@@ -1626,18 +1572,12 @@ export function AbsenceReportView({
         /* Sub-menu: Rekap Tahunan (Semester 1 = Juli–Desember, Semester 2 = Januari–Juni) */
         <div className="space-y-4">
           {/* KPI Summary Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs font-medium text-slate-500">Hari Efektif Tercatat</p>
               <p className="mt-1 font-display text-2xl font-bold text-slate-900 tabular-nums">
                 {annualRecapData.effectiveDays}
                 <span className="ml-1 text-xs font-medium text-slate-500">hari</span>
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <p className="text-xs font-medium text-slate-500">Rata-rata Kehadiran</p>
-              <p className="mt-1 font-display text-2xl font-bold text-emerald-700 tabular-nums">
-                {annualRecapData.overallRate}%
               </p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4">
@@ -1652,7 +1592,7 @@ export function AbsenceReportView({
                 {annualRecapData.totalIzin}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 col-span-2 sm:col-span-1">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs font-medium text-slate-500">Total Alpha</p>
               <p className="mt-1 font-display text-2xl font-bold text-rose-700 tabular-nums">
                 {annualRecapData.totalAlpha}
@@ -1887,16 +1827,13 @@ export function AbsenceReportView({
                     <th className="px-3 py-3 text-center font-semibold text-slate-700 whitespace-nowrap">
                       Total Absen
                     </th>
-                    <th className="px-4 py-3 text-right font-semibold text-emerald-700 whitespace-nowrap">
-                      % Hadir
-                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
                   {filteredAnnualRows.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={annualPeriod === 'tahunan' ? 9 : activeAnnualMonths.length + 7}
+                        colSpan={annualPeriod === 'tahunan' ? 8 : activeAnnualMonths.length + 6}
                         className="px-6 py-10 text-center text-sm text-slate-500"
                       >
                         Tidak ada siswa yang sesuai dengan filter atau pencarian pada periode ini.
@@ -2022,9 +1959,6 @@ export function AbsenceReportView({
                               </span>
                             )}
                           </td>
-                          <td className="px-4 py-3 text-right font-mono text-xs font-semibold text-emerald-700 tabular-nums">
-                            {row.attendanceRate !== null ? `${row.attendanceRate.toFixed(0)}%` : '—'}
-                          </td>
                         </tr>
                       );
                     })
@@ -2065,9 +1999,6 @@ export function AbsenceReportView({
                     </td>
                     <td className="px-3 py-3 text-center font-mono text-slate-800 tabular-nums">
                       {annualRecapData.totalAbsentAll}x
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono text-emerald-700 tabular-nums">
-                      {annualRecapData.overallRate}%
                     </td>
                   </tr>
                 </tfoot>

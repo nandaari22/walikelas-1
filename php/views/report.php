@@ -69,26 +69,24 @@ $monthAtt = array_values(array_filter($attendanceRecords, static function (array
 }));
 
 $studentAttRows = [];
-$totH = 0;
 $totS = 0;
 $totI = 0;
 $totA = 0;
 foreach ($students as $st) {
     $sid = (string) $st['id'];
-    $h = 0; $s = 0; $i = 0; $a = 0;
+    $s = 0; $i = 0; $a = 0;
     foreach ($monthAtt as $rec) {
         if ($rec['studentId'] !== $sid) {
             continue;
         }
         switch ($rec['status']) {
-            case 'hadir': $h++; break;
             case 'sakit': $s++; break;
             case 'izin':  $i++; break;
             case 'alpha': $a++; break;
         }
     }
-    $totH += $h; $totS += $s; $totI += $i; $totA += $a;
-    $studentAttRows[] = ['student' => $st, 'hadir' => $h, 'sakit' => $s, 'izin' => $i, 'alpha' => $a];
+    $totS += $s; $totI += $i; $totA += $a;
+    $studentAttRows[] = ['student' => $st, 'sakit' => $s, 'izin' => $i, 'alpha' => $a, 'totalAbsent' => $s + $i + $a];
 }
 
 // Student Dues Summary for month
@@ -280,17 +278,17 @@ $schoolLogo = rkResolveUrl($settings['schoolLogoUrl'] ?? '');
     <?php endif; ?>
 
     <?php if ($reportType === 'attendance' || $reportType === 'combined'): ?>
-      <h2><?= $reportType === 'combined' ? '5. ' : '' ?>Rekap Kehadiran Siswa Bulan <?= rkEsc(rkFormatMonthId($reportMonth)) ?></h2>
+      <h2><?= $reportType === 'combined' ? '5. ' : '' ?>Rekap Ketidakhadiran Siswa Bulan <?= rkEsc(rkFormatMonthId($reportMonth)) ?></h2>
       <table>
         <thead>
           <tr>
             <th class="ctr">No</th>
             <th>NIS</th>
             <th>Nama Siswa</th>
-            <th class="ctr">Hadir</th>
             <th class="ctr">Sakit</th>
             <th class="ctr">Izin</th>
             <th class="ctr">Alpha</th>
+            <th class="ctr">Total Absen</th>
           </tr>
         </thead>
         <tbody>
@@ -299,20 +297,20 @@ $schoolLogo = rkResolveUrl($settings['schoolLogoUrl'] ?? '');
               <td class="ctr"><?= str_pad((string) $st['absenNo'], 2, '0', STR_PAD_LEFT) ?></td>
               <td><?= rkEsc($st['nis']) ?></td>
               <td><?= rkEsc($st['name']) ?></td>
-              <td class="ctr"><?= (int) $row['hadir'] ?></td>
               <td class="ctr"><?= (int) $row['sakit'] ?></td>
               <td class="ctr"><?= (int) $row['izin'] ?></td>
               <td class="ctr" style="<?= $row['alpha'] > 0 ? 'color:#be123c;font-weight:700;' : '' ?>"><?= (int) $row['alpha'] ?></td>
+              <td class="ctr" style="<?= $row['totalAbsent'] > 0 ? 'font-weight:700;' : 'color:#64748b;' ?>"><?= (int) $row['totalAbsent'] ?>x</td>
             </tr>
           <?php endforeach; ?>
         </tbody>
         <tfoot>
           <tr>
             <th colspan="3">Total Keseluruhan</th>
-            <th class="ctr"><?= $totH ?></th>
             <th class="ctr"><?= $totS ?></th>
             <th class="ctr"><?= $totI ?></th>
             <th class="ctr"><?= $totA ?></th>
+            <th class="ctr"><?= $totS + $totI + $totA ?>x</th>
           </tr>
         </tfoot>
       </table>

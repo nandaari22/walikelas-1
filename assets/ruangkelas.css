@@ -403,6 +403,12 @@ button, input, select, textarea {
 .bar-multi-warn { background: linear-gradient(90deg, #f59e0b, #f97316, #f43f5e); }
 .bar-multi-abs { background: linear-gradient(90deg, #f43f5e, #f59e0b, #0ea5e9); }
 
+.rk-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
 .rk-grid-4 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -978,7 +984,7 @@ button, input, select, textarea {
   .rk-mobile-toggle {
     display: flex;
   }
-  .rk-grid-4, .rk-grid-5 {
+  .rk-grid-3, .rk-grid-4, .rk-grid-5 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .rk-col-5, .rk-col-7, .rk-col-8, .rk-col-4, .rk-col-6 {
@@ -992,7 +998,7 @@ button, input, select, textarea {
 @media (max-width: 640px) {
   .rk-main { padding: 16px; }
   .rk-topbar-inner { padding: 0 16px; }
-  .rk-grid-4, .rk-grid-5 { grid-template-columns: 1fr; }
+  .rk-grid-3, .rk-grid-4, .rk-grid-5 { grid-template-columns: 1fr; }
   .rk-login-left, .rk-login-right { padding: 24px; }
   .rk-hero-body { padding: 20px; }
 }
